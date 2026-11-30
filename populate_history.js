@@ -29,12 +29,16 @@ const parsePost = (text) => {
   // Headline is the first line, minus any trailing flag emoji.
   const title = text.split('\n')[0].replace(/[\u{1F1E6}-\u{1F1FF}]{2}\s*$/u, '').trim()
   let locationName = null
+  let region = null
   const remote = title.match(/^(?:Somewhere near )?Somewhere remote in (.+)$/)
   const near = title.match(/^Somewhere near (.+)$/)
+  // The earliest posts only named the continent: "Somewhere in Asia".
+  const continentOnly = title.match(/^Somewhere in (.+)$/)
   if (remote) locationName = `Remote ${remote[1]}`
   else if (near) locationName = cleanLegacyName(near[1])
+  else if (continentOnly) region = continentOnly[1]
 
-  return { lat, lon, locationName: locationName || 'Unknown location', remote: !!remote }
+  return { lat, lon, locationName, region, remote: !!remote || !!region }
 }
 
 const populate = async () => {
@@ -78,7 +82,10 @@ const populate = async () => {
       n: i + 1,
       lat: v.lat,
       lon: v.lon,
-      locationName: v.locationName,
+      locationName:
+        v.locationName ||
+        (country ? `Remote ${country.name}` : v.region) ||
+        'Unknown location',
       remote: v.remote,
       country: country?.name ?? null,
       countryCode: country?.iso2 ?? null,
