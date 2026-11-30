@@ -21,13 +21,13 @@ const {
   fetchStreetView,
   findStreetView,
   imageScore,
-  reverseGeocode,
   toPostableJpeg,
 } = require('./lib/google')
 const { haversineMi } = require('./lib/geo')
 const { addVisit, countriesVisited, getState, recent, setState, visitCount } = require('./lib/history')
 const { candidates, legFrom } = require('./lib/journey')
 const { countryAt } = require('./lib/land')
+const { nearestTown } = require('./lib/places')
 const { buildRecap, markRecapDone, pruneThumbs, recapDue, saveThumb } = require('./lib/recap')
 const { buildBio, buildPost, describePlace, distanceText, num } = require('./lib/text')
 const { buildZoomVideo, hasFfmpeg } = require('./lib/video')
@@ -95,13 +95,10 @@ const run = async () => {
   const { stop, zoom, score } = found
   const { lat, lon } = stop
 
-  // Imagery is confirmed — now spend the (billed) geocode and fetch the rest.
+  // Imagery is confirmed — name the place (offline) and fetch the rest.
   const country = stop.country || countryAt(lat, lon)
-  const [geo, conditions, article, pano, hybrid, locator] = await Promise.all([
-    reverseGeocode(lat, lon).catch((err) => {
-      console.log('Reverse geocoding failed:', err.message)
-      return null
-    }),
+  const town = nearestTown(lat, lon)
+  const [conditions, article, pano, hybrid, locator] = await Promise.all([
     getConditions(lat, lon),
     getNearbyArticle(lat, lon),
     findStreetView(lat, lon),
@@ -116,9 +113,9 @@ const run = async () => {
   ])
 
   const continent = country?.continent || 'Seven seas (open ocean)'
-  const countryName = geo?.country || country?.name || null
-  const countryCode = country?.iso2 || geo?.countryCode || null
-  const place = describePlace(geo, country, continent)
+  const countryName = country?.name || null
+  const countryCode = country?.iso2 || null
+  const place = describePlace(country, town, continent)
   const from = lastTwo[lastTwo.length - 1]
   const leg = legFrom(from, stop)
   const n = priorStops + 1
