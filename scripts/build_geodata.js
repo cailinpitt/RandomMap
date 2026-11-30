@@ -103,7 +103,7 @@ const coasts = samplePoints(read('ne_50m_coastline').features, 'coast', 15)
 // --- Towns (GeoNames) ----------------------------------------------------------
 // Countries whose towns are labelled with their state/province ("Peshtigo, Wisconsin"
 // rather than "Peshtigo, United States").
-const STATE_COUNTRIES = new Set(['US', 'CA', 'AU'])
+const STATE_COUNTRIES = new Set(['US', 'CA', 'AU', 'BR', 'MX', 'AR', 'IN', 'CN', 'ID', 'RU'])
 
 const states = new Map()
 for (const line of fs.readFileSync(path.join(srcDir, 'admin1CodesASCII.txt'), 'utf8').split('\n')) {
