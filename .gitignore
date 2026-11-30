@@ -37,3 +37,4 @@ randommap.db-*
 tmp/
 cron/*.log
 .env
+grafana.json

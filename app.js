@@ -31,11 +31,17 @@ const { nearestTown } = require('./lib/places')
 const { buildRecap, markRecapDone, pruneThumbs, recapDue, saveThumb } = require('./lib/recap')
 const { buildBio, buildPost, describePlace, distanceText, num } = require('./lib/text')
 const { buildZoomVideo, hasFfmpeg } = require('./lib/video')
+const telemetry = require('./lib/telemetry')
 
 const args = new Set(process.argv.slice(2))
 const DRY_RUN = args.has('--dry-run')
 
 const client = createClient({ dryRun: DRY_RUN })
+
+// One telemetry event per run, filled in as the run progresses and pushed in
+// the finally below (docs/MONITORING.md). `stage` is where we are, so a crash
+// says where it happened.
+const runEvent = { outcome: 'error', stage: 'start', tries: 0, rejected_plain: 0, fetch_failures: 0 }
 
 // Returns true when the profile banner is due for a rebuild, advancing (and
 // persisting) the run counter. The banner is a Static Maps request and the
@@ -50,7 +56,9 @@ const bannerRebuildDue = () => {
 }
 
 const postVideoReply = async ({ lat, lon, zoom, place, posted }) => {
+  runEvent.video_attempted = true
   if (!(await hasFfmpeg())) {
+    runEvent.video_failed = true
     console.log('ffmpeg not installed, skipping video')
     return
   }
@@ -69,7 +77,9 @@ const postVideoReply = async ({ lat, lon, zoom, place, posted }) => {
       embed,
       reply: { root: parent, parent },
     })
+    runEvent.video_posted = true
   } catch (err) {
+    runEvent.video_failed = true
     console.log('Video reply failed:', err.message)
   }
 }
@@ -79,6 +89,7 @@ const findStop = async (lastTwo) => {
   const gen = candidates(lastTwo)
   for (let attempt = 1; attempt <= config.MAX_LOCATION_TRIES; attempt++) {
     const stop = gen.next().value
+    runEvent.tries = attempt
     const zoom = stop.zoom || getRandomIntInRange(...config.ZOOM_RANGE)
     const label = stop.landmark || stop.country?.name || 'unknown'
     console.log(`Try ${attempt}: ${stop.leg} → ${label} (${stop.lat.toFixed(4)}, ${stop.lon.toFixed(4)}) z${zoom}`)
@@ -87,6 +98,7 @@ const findStop = async (lastTwo) => {
     try {
       satellite = await fetchMap({ lat: stop.lat, lon: stop.lon, zoom, maptype: 'satellite' })
     } catch (err) {
+      runEvent.fetch_failures++
       console.log('  Satellite fetch failed:', err.message)
       await sleep(2000)
       continue
@@ -99,6 +111,7 @@ const findStop = async (lastTwo) => {
       console.log(`  Accepted (entropy ${score.toFixed(2)})`)
       return { stop, zoom, satellite, score }
     }
+    runEvent.rejected_plain++
     console.log(`  Too plain (entropy ${score.toFixed(2)} < ${min}), trying another spot...`)
     await sleep(2000)
   }
@@ -108,12 +121,15 @@ const findStop = async (lastTwo) => {
 const run = async () => {
   cleanup(config.ASSET_DIR)
   fs.ensureDirSync(config.ASSET_DIR)
+  runEvent.stage = 'login'
   await client.login()
 
+  runEvent.stage = 'find'
   const priorStops = visitCount()
   const lastTwo = recent(2).reverse()
   const found = await findStop(lastTwo)
   if (!found) {
+    runEvent.outcome = 'no_imagery'
     console.log('No location with good imagery after retries, aborting run')
     return
   }
@@ -121,6 +137,7 @@ const run = async () => {
   const { lat, lon } = stop
 
   // Imagery is confirmed — name the place (offline) and fetch the rest.
+  runEvent.stage = 'context'
   const country = stop.country || countryAt(lat, lon)
   const town = nearestTown(lat, lon)
   const [conditions, article, pano, hybrid, locator] = await Promise.all([
@@ -159,6 +176,7 @@ const run = async () => {
   })
 
   // --- Media -------------------------------------------------------------------
+  runEvent.stage = 'media'
   const satelliteJpeg = await toPostableJpeg(found.satellite)
   await fs.writeFile(config.ASSET_DIR + 'satellite.jpg', satelliteJpeg)
 
@@ -186,7 +204,32 @@ const run = async () => {
     await fs.writeFile(`${config.ASSET_DIR}image${i + 1}.jpg`, img.buffer)
   }
 
+  runEvent.stage = 'post'
   const posted = await client.post({ text, facets, embed: await client.imagesEmbed(images) })
+  runEvent.outcome = 'posted'
+  Object.assign(runEvent, {
+    n,
+    leg: from ? stop.leg : 'start',
+    leg_mi: leg ? Math.round(leg.mi) : null,
+    landmark: stop.landmark || null,
+    zoom,
+    score: Math.round(score * 100) / 100,
+    lat: Math.round(lat * 1e4) / 1e4,
+    lon: Math.round(lon * 1e4) / 1e4,
+    location: place.label,
+    country: countryName,
+    country_code: countryCode,
+    continent,
+    remote: !!place.remote,
+    town: !!town,
+    new_country: milestones.some((m) => m.startsWith('🆕')),
+    image_count: images.length,
+    streetview: images.length > 3,
+    article: !!article,
+    weather: !!conditions,
+    temp_f: conditions?.tempF ?? null,
+    elevation_ft: conditions?.elevationFt != null ? Math.round(conditions.elevationFt) : null,
+  })
 
   // --- Record the stop (only once the post succeeded) ---------------------------
   const visit = {
@@ -215,8 +258,10 @@ const run = async () => {
     await postVideoReply({ lat, lon, zoom, place, posted })
   }
 
+  runEvent.stage = 'record'
   const recentVisits = [visit, ...recent(config.JOURNEY_LENGTH - 1)]
   if (key) countries.add(key)
+  runEvent.countries_total = countries.size
   if (!DRY_RUN) {
     addVisit(visit)
     await saveThumb(n, satelliteJpeg)
@@ -226,6 +271,7 @@ const run = async () => {
   }
 
   // --- Profile -----------------------------------------------------------------
+  runEvent.stage = 'profile'
   const description = buildBio({
     continent,
     recentVisits,
@@ -239,6 +285,8 @@ const run = async () => {
     await fs.writeFile(config.ASSET_DIR + 'banner.jpg', banner)
   }
   await client.updateProfile({ avatar: satelliteJpeg, banner, description })
+  runEvent.banner_rebuilt = !!banner
+  runEvent.stage = 'recap'
 
   // --- Weekly recap ------------------------------------------------------------
   if (args.has('--recap') || recapDue()) {
@@ -246,6 +294,7 @@ const run = async () => {
     if (recap) {
       recap.images.forEach((img, i) => fs.writeFileSync(`${config.ASSET_DIR}recap${i + 1}.jpg`, img.buffer))
       await client.post({ text: recap.text, facets: recap.facets, embed: await client.imagesEmbed(recap.images) })
+      runEvent.recap_posted = true
       if (!DRY_RUN) markRecapDone()
     } else {
       console.log('Not enough stops this week for a recap')
@@ -253,7 +302,23 @@ const run = async () => {
   }
 }
 
-run().catch((err) => {
-  console.error(err)
-  process.exitCode = 1
-})
+const main = async () => {
+  const started = Date.now()
+  try {
+    await run()
+    runEvent.stage = 'done'
+  } catch (err) {
+    // A failure after the post (profile, recap) still counts as posted, with
+    // the error and stage recorded.
+    if (runEvent.outcome !== 'posted') runEvent.outcome = 'error'
+    runEvent.error = String(err?.message || err).split('\n')[0].slice(0, 300)
+    console.error(err)
+    process.exitCode = 1
+  } finally {
+    runEvent.duration_s = Math.round((Date.now() - started) / 100) / 10
+    runEvent.usage = { ...telemetry.usage }
+    await telemetry.push('run', runEvent, { dryRun: DRY_RUN })
+  }
+}
+
+main()

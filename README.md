@@ -62,5 +62,8 @@ Extra flags for testing: `--video`, `--recap` and `--banner` force those feature
 - [Natural Earth](https://www.naturalearthdata.com) 1:50m countries, rivers and coastlines (public domain)
 - [GeoNames](https://www.geonames.org) towns of 1,000+ people, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
+## Monitoring
+Each run and each backup pushes one event to Grafana Cloud Loki for the health dashboard; setup and the event fields are in [docs/MONITORING.md](docs/MONITORING.md).
+
 ## Backups
 `randommap.db` is backed up daily to Cloudflare R2; setup and restore steps are in [docs/BACKUPS.md](docs/BACKUPS.md).
