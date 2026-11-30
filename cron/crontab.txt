@@ -7,7 +7,11 @@ R=/home/cailin/Development/RandomMap
 
 # RANDOMMAP-START
 
-# Post a random aerial image every hour at :45.
-45 * * * * cd $R && { printf '\n\n=== %s ===\n' "$(date)"; node app.js; } >> cron.log 2>&1
+# Post the next stop of the journey every hour at :45.
+45 * * * * cd $R && printf "\n\n=== $(date) ===\n" >> $R/cron.log 2>&1 && NODE_OPTIONS=--dns-result-order=ipv4first /usr/bin/node app.js >> $R/cron.log 2>&1
+
+# Daily off-box backup of randommap.db to Cloudflare R2 (docs/BACKUPS.md).
+# 04:31, after the CTA (04:17) and MARTA (04:23) backups.
+31 4 * * * $R/scripts/backup-db.sh >> $R/cron/backup-db-cron.log 2>&1
 
 # RANDOMMAP-END

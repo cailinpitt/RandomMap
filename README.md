@@ -58,3 +58,6 @@ Extra flags for testing: `--video`, `--recap` and `--banner` force those feature
 
 ## Map data
 `data/` is generated from Natural Earth 1:50m data by `scripts/build_geodata.js`; see that file to regenerate it.
+
+## Backups
+`randommap.db` is backed up daily to Cloudflare R2; setup and restore steps are in [docs/BACKUPS.md](docs/BACKUPS.md).
