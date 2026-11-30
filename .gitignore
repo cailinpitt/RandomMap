@@ -36,3 +36,4 @@ randommap.db
 randommap.db-*
 tmp/
 cron/*.log
+.env
