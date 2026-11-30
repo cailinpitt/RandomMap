@@ -15,7 +15,7 @@ const config = require('./lib/config')
 const { cleanup, getRandomIntInRange, sleep } = require('./util')
 const { createClient } = require('./lib/bluesky')
 const { buildBanner } = require('./lib/banner')
-const { getConditions, getNearbyArticle } = require('./lib/context')
+const { getArticle, getConditions } = require('./lib/context')
 const {
   fetchMap,
   fetchStreetView,
@@ -142,7 +142,7 @@ const run = async () => {
   const town = nearestTown(lat, lon)
   const [conditions, article, pano, hybrid, locator] = await Promise.all([
     getConditions(lat, lon),
-    getNearbyArticle(lat, lon),
+    getArticle(lat, lon, town),
     findStreetView(lat, lon),
     fetchMap({ lat, lon, zoom, maptype: 'hybrid' }),
     fetchMap({
