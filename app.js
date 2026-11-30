@@ -1,6 +1,8 @@
 // RandomMap: posts an aerial image of somewhere on Earth every hour, travelling
 // a continuous journey across the planet.
 //
+// History and run state live in randommap.db (SQLite).
+//
 // Flags:
 //   --dry-run       do everything except write to Bluesky or local state;
 //                   images are left in ./assets for inspection
@@ -23,7 +25,7 @@ const {
   toPostableJpeg,
 } = require('./lib/google')
 const { haversineMi } = require('./lib/geo')
-const { appendVisit, countriesVisited, loadVisits, recent } = require('./lib/history')
+const { addVisit, countriesVisited, getState, recent, setState, visitCount } = require('./lib/history')
 const { candidates, legFrom } = require('./lib/journey')
 const { countryAt } = require('./lib/land')
 const { buildRecap, markRecapDone, pruneThumbs, recapDue, saveThumb } = require('./lib/recap')
@@ -40,25 +42,16 @@ const client = createClient({ dryRun: DRY_RUN })
 // journey only moves one stop per run, so it's rebuilt every few runs.
 const bannerRebuildDue = () => {
   if (args.has('--banner')) return true
-  let runsSinceBanner = config.BANNER_REBUILD_EVERY // no state yet → treat as due
-  try {
-    runsSinceBanner = JSON.parse(fs.readFileSync(config.BANNER_STATE_FILE, 'utf8')).runsSinceBanner + 1
-  } catch {
-    // no state file yet — rebuild
-  }
+  // No state yet → treat as due.
+  const runsSinceBanner = getState('runsSinceBanner', config.BANNER_REBUILD_EVERY - 1) + 1
   const due = runsSinceBanner >= config.BANNER_REBUILD_EVERY
-  if (!DRY_RUN) {
-    fs.writeFileSync(
-      config.BANNER_STATE_FILE,
-      JSON.stringify({ runsSinceBanner: due ? 0 : runsSinceBanner }, null, 2)
-    )
-  }
+  if (!DRY_RUN) setState('runsSinceBanner', due ? 0 : runsSinceBanner)
   return due
 }
 
-/** Try candidate stops until one has interesting imagery. */
-const findStop = async (visits) => {
-  const gen = candidates(visits)
+/** Try candidate stops until one has interesting imagery. `lastTwo` is oldest first. */
+const findStop = async (lastTwo) => {
+  const gen = candidates(lastTwo)
   for (let attempt = 1; attempt <= config.MAX_LOCATION_TRIES; attempt++) {
     const stop = gen.next().value
     const zoom = stop.zoom || getRandomIntInRange(...config.ZOOM_RANGE)
@@ -92,8 +85,9 @@ const run = async () => {
   fs.ensureDirSync(config.ASSET_DIR)
   await client.login()
 
-  const visits = loadVisits()
-  const found = await findStop(visits)
+  const priorStops = visitCount()
+  const lastTwo = recent(2).reverse()
+  const found = await findStop(lastTwo)
   if (!found) {
     console.log('No location with good imagery after retries, aborting run')
     return
@@ -125,14 +119,15 @@ const run = async () => {
   const countryName = geo?.country || country?.name || null
   const countryCode = country?.iso2 || geo?.countryCode || null
   const place = describePlace(geo, country, continent)
-  const from = visits[visits.length - 1]
+  const from = lastTwo[lastTwo.length - 1]
   const leg = legFrom(from, stop)
-  const n = visits.length + 1
+  const n = priorStops + 1
 
   // Milestones
   const milestones = []
   const key = countryCode || countryName
-  if (visits.length && key && !countriesVisited(visits).has(key)) {
+  const countries = countriesVisited()
+  if (priorStops && key && !countries.has(key)) {
     milestones.push(`🆕 First visit to ${countryName}!`)
   }
   if (n % 1000 === 0) milestones.push(`🎉 Stop #${num(n)}!`)
@@ -214,9 +209,10 @@ const run = async () => {
     timestamp: Date.now(),
     uri: posted?.uri || null,
   }
-  const allVisits = [...visits, visit]
+  const recentVisits = [visit, ...recent(config.JOURNEY_LENGTH - 1)]
+  if (key) countries.add(key)
   if (!DRY_RUN) {
-    appendVisit(visit)
+    addVisit(visit)
     await saveThumb(n, satelliteJpeg)
     pruneThumbs()
   } else {
@@ -224,12 +220,11 @@ const run = async () => {
   }
 
   // --- Profile -----------------------------------------------------------------
-  const recentVisits = recent(allVisits, config.JOURNEY_LENGTH)
   const description = buildBio({
     continent,
     recentVisits,
-    totalStops: allVisits.length,
-    countryCount: countriesVisited(allVisits).size,
+    totalStops: n,
+    countryCount: countries.size,
   })
   let banner = null
   if (bannerRebuildDue()) {
@@ -241,7 +236,7 @@ const run = async () => {
 
   // --- Weekly recap ------------------------------------------------------------
   if (args.has('--recap') || recapDue()) {
-    const recap = await buildRecap(allVisits)
+    const recap = await buildRecap()
     if (recap) {
       recap.images.forEach((img, i) => fs.writeFileSync(`${config.ASSET_DIR}recap${i + 1}.jpg`, img.buffer))
       await client.post({ text: recap.text, facets: recap.facets, embed: await client.imagesEmbed(recap.images) })

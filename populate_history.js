@@ -1,16 +1,16 @@
-// Rebuild visits.jsonl from the bot's entire Bluesky post history, so stop
-// counts, country totals and "first visit" milestones are accurate.
+// Rebuild the stop history in randommap.db from the bot's entire Bluesky post
+// history, so stop counts, country totals and "first visit" milestones are
+// accurate.
 //
-//   node populate_history.js           # refuses if visits.jsonl already exists
-//   node populate_history.js --force   # overwrite it
+//   node populate_history.js           # refuses if the database already has stops
+//   node populate_history.js --force   # replace them
 //
 // Old posts don't carry weather/elevation, so those fields stay null.
 
-const fs = require('fs-extra')
 const { AtpAgent } = require('@atproto/api')
 const { bluesky } = require('./keys.js')
 const config = require('./lib/config')
-const { cleanLegacyName, writeAll } = require('./lib/history')
+const { cleanLegacyName, replaceAll, visitCount } = require('./lib/history')
 const { countryAt } = require('./lib/land')
 
 const agent = new AtpAgent({ service: bluesky.service })
@@ -42,8 +42,8 @@ const parsePost = (text) => {
 }
 
 const populate = async () => {
-  if (fs.existsSync(config.VISITS_FILE) && !process.argv.includes('--force')) {
-    console.error(`${config.VISITS_FILE} already exists; pass --force to overwrite it.`)
+  if (visitCount() > 0 && !process.argv.includes('--force')) {
+    console.error(`${config.DB_FILE} already has ${visitCount()} stops; pass --force to replace them.`)
     process.exit(1)
   }
 
@@ -97,9 +97,9 @@ const populate = async () => {
     }
   })
 
-  writeAll(visits)
+  replaceAll(visits)
   const countries = new Set(visits.map((v) => v.countryCode || v.country).filter(Boolean))
-  console.log(`Saved ${visits.length} stops (${countries.size} countries & territories) to ${config.VISITS_FILE}`)
+  console.log(`Saved ${visits.length} stops (${countries.size} countries & territories) to ${config.DB_FILE}`)
 }
 
 if (require.main === module) {

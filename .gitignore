@@ -32,3 +32,5 @@ banner_state.json
 visits.jsonl
 recap_state.json
 archive/
+randommap.db
+randommap.db-*

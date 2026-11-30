@@ -20,7 +20,7 @@ RandomMap **travels**. Each hour it usually moves 50–280 miles on from its las
 All measurements are imperial.
 
 # Run
-Requires Node 18.17+. Run `npm ci` to install dependencies. For the zoom-in videos, install ffmpeg too (`sudo apt install ffmpeg`); without it, videos are skipped.
+Requires Node 22.13+. Run `npm ci` to install dependencies. For the zoom-in videos, install ffmpeg too (`sudo apt install ffmpeg`); without it, videos are skipped.
 
 Create a `keys.js` file with your Bluesky and Google API keys:
 ```js
@@ -47,7 +47,7 @@ To backfill the stop log from every post the bot has made (so stop counts, count
 ```bash
 node populate_history.js
 ```
-This writes `visits.jsonl`. If you skip it, the log is seeded from the old `location_history.json` instead.
+Stops and run state are stored in `randommap.db` (SQLite, using Node's built-in `node:sqlite`, so Node 22.13+ is needed). If you skip the backfill, the database is seeded from the old `location_history.json` instead.
 
 ## Running the bot
 ```bash
