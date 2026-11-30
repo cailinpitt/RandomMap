@@ -6,7 +6,7 @@
 // Flags:
 //   --dry-run       do everything except write to Bluesky or local state;
 //                   images are left in ./assets for inspection
-//   --video         force a zoom-in video this run
+//   --video         force the zoom-in video reply this run
 //   --recap         force the weekly recap this run
 //   --banner        force a banner rebuild this run
 
@@ -47,6 +47,31 @@ const bannerRebuildDue = () => {
   const due = runsSinceBanner >= config.BANNER_REBUILD_EVERY
   if (!DRY_RUN) setState('runsSinceBanner', due ? 0 : runsSinceBanner)
   return due
+}
+
+const postVideoReply = async ({ lat, lon, zoom, place, posted }) => {
+  if (!(await hasFfmpeg())) {
+    console.log('ffmpeg not installed, skipping video')
+    return
+  }
+  try {
+    console.log('Building zoom-in video...')
+    const video = await buildZoomVideo({ lat, lon, zoom, workDir: config.ASSET_DIR })
+    console.log(`  Video: ${(video.buffer.length / 1e6).toFixed(1)} MB`)
+    const embed = await client.videoEmbed({
+      ...video,
+      alt: `Satellite zoom from orbit down to ${place.label}`,
+    })
+    const parent = { uri: posted.uri, cid: posted.cid }
+    await client.post({
+      text: '🎬 Zooming in from orbit',
+      facets: [],
+      embed,
+      reply: { root: parent, parent },
+    })
+  } catch (err) {
+    console.log('Video reply failed:', err.message)
+  }
 }
 
 /** Try candidate stops until one has interesting imagery. `lastTwo` is oldest first. */
@@ -137,54 +162,31 @@ const run = async () => {
   const satelliteJpeg = await toPostableJpeg(found.satellite)
   await fs.writeFile(config.ASSET_DIR + 'satellite.jpg', satelliteJpeg)
 
-  let embed = null
-  const wantVideo = args.has('--video') || Math.random() < config.VIDEO_PROBABILITY
-  if (wantVideo) {
-    if (await hasFfmpeg()) {
-      try {
-        console.log('Building zoom-in video...')
-        const video = await buildZoomVideo({ lat, lon, zoom, workDir: config.ASSET_DIR })
-        console.log(`  Video: ${(video.buffer.length / 1e6).toFixed(1)} MB`)
-        embed = await client.videoEmbed({
-          ...video,
-          alt: `Satellite zoom from orbit down to ${place.label}`,
-        })
-      } catch (err) {
-        console.log('Video failed, posting images instead:', err.message)
-      }
-    } else {
-      console.log('ffmpeg not installed, skipping video')
+  const images = [
+    { buffer: satelliteJpeg, alt: `Satellite view of ${place.label}` },
+    { buffer: await toPostableJpeg(hybrid), alt: `Satellite view of ${place.label} with roads and place names` },
+    { buffer: await toPostableJpeg(locator), alt: `Terrain map with a pin showing where ${place.label} is` },
+  ].map((img) => ({ ...img, width: 1280, height: 1280 }))
+
+  if (pano) {
+    try {
+      const sv = await fetchStreetView(pano.panoId)
+      const away = haversineMi(lat, lon, pano.lat, pano.lon)
+      images.push({
+        buffer: await toPostableJpeg(sv),
+        width: 640,
+        height: 640,
+        alt: `Street-level photo ${distanceText(away)} from the spot. ${pano.copyright || ''}`.trim(),
+      })
+    } catch (err) {
+      console.log('Street View image failed:', err.message)
     }
   }
-
-  if (!embed) {
-    const images = [
-      { buffer: satelliteJpeg, alt: `Satellite view of ${place.label}` },
-      { buffer: await toPostableJpeg(hybrid), alt: `Satellite view of ${place.label} with roads and place names` },
-      { buffer: await toPostableJpeg(locator), alt: `Terrain map with a pin showing where ${place.label} is` },
-    ].map((img) => ({ ...img, width: 1280, height: 1280 }))
-
-    if (pano) {
-      try {
-        const sv = await fetchStreetView(pano.panoId)
-        const away = haversineMi(lat, lon, pano.lat, pano.lon)
-        images.push({
-          buffer: await toPostableJpeg(sv),
-          width: 640,
-          height: 640,
-          alt: `Street-level photo ${distanceText(away)} from the spot. ${pano.copyright || ''}`.trim(),
-        })
-      } catch (err) {
-        console.log('Street View image failed:', err.message)
-      }
-    }
-    for (const [i, img] of images.entries()) {
-      await fs.writeFile(`${config.ASSET_DIR}image${i + 1}.jpg`, img.buffer)
-    }
-    embed = await client.imagesEmbed(images)
+  for (const [i, img] of images.entries()) {
+    await fs.writeFile(`${config.ASSET_DIR}image${i + 1}.jpg`, img.buffer)
   }
 
-  const posted = await client.post({ text, facets, embed })
+  const posted = await client.post({ text, facets, embed: await client.imagesEmbed(images) })
 
   // --- Record the stop (only once the post succeeded) ---------------------------
   const visit = {
@@ -206,6 +208,13 @@ const run = async () => {
     timestamp: Date.now(),
     uri: posted?.uri || null,
   }
+  // --- Zoom-in video, as a reply under the image post ---------------------------
+  // Bluesky posts can't mix images and video, so the video goes in a reply.
+  // A failure here never affects the main post.
+  if (args.has('--video') || Math.random() < config.VIDEO_PROBABILITY) {
+    await postVideoReply({ lat, lon, zoom, place, posted })
+  }
+
   const recentVisits = [visit, ...recent(config.JOURNEY_LENGTH - 1)]
   if (key) countries.add(key)
   if (!DRY_RUN) {

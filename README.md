@@ -12,7 +12,7 @@ RandomMap **travels**. Each hour it usually moves 50–280 miles on from its las
 
 - **Where:** points are drawn from real land shapes ([Natural Earth](https://www.naturalearthdata.com), in `data/`), weighted by area, so every country and island can come up. Flights sometimes aim near rivers and coastlines.
 - **Only interesting imagery:** each satellite image is scored for detail; flat ocean, cloud, ice and "no imagery" tiles are skipped.
-- **Each post** has a satellite view, a hybrid view with labels, a locator map showing where on Earth it is, and a Street View photo when one exists nearby. Now and then the post is a zoom-in video from orbit instead.
+- **Each post** has a satellite view, a hybrid view with labels, a locator map showing where on Earth it is, and a Street View photo when one exists nearby. About 1 in 12 posts also gets a reply with a zoom-in video from orbit down to the spot (Bluesky posts can't mix images and video).
 - **Place names:** each stop is named by its nearest town ("Somewhere 12 mi NW of Kovel, Ukraine"), or "Somewhere remote in <country>" plus the nearest town when nothing is within 40 miles.
 - **Context:** local time and sunrise/sunset, weather and elevation ([Open-Meteo](https://open-meteo.com)), the nearest Wikipedia article, the distance from the last stop, and milestones like a first visit to a country.
 - **Profile:** the avatar is the latest image, the bio lists the recent journey and running totals, and the banner is a map of the recent route.
