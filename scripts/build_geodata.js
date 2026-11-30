@@ -13,11 +13,13 @@
  *     ne_50m_coastline.geojson
  *   From https://download.geonames.org/export/dump/ (unzipped):
  *     cities1000.txt
+ *     admin1CodesASCII.txt
  *
  * Writes:
  *   data/countries.json  — country polygons (land mask + offline country lookup)
  *   data/features.json   — sample points along rivers and coastlines
- *   data/towns.json      — every town of 1,000+ people: [lat, lon, name, iso2]
+ *   data/towns.json      — every town of 1,000+ people: [lat, lon, name, iso2, state?]
+ *                          (state only for STATE_COUNTRIES)
  */
 const fs = require('fs')
 const path = require('path')
@@ -99,13 +101,26 @@ const rivers = samplePoints(read('ne_50m_rivers_lake_centerlines').features, 'ri
 const coasts = samplePoints(read('ne_50m_coastline').features, 'coast', 15)
 
 // --- Towns (GeoNames) ----------------------------------------------------------
+// Countries whose towns are labelled with their state ("Peshtigo, Wisconsin"
+// rather than "Peshtigo, United States").
+const STATE_COUNTRIES = new Set(['US'])
+
+const states = new Map()
+for (const line of fs.readFileSync(path.join(srcDir, 'admin1CodesASCII.txt'), 'utf8').split('\n')) {
+  const [code, name] = line.split('\t')
+  if (code && name) states.set(code, name)
+}
+
 // Skip neighborhoods (PPLX) and places that no longer exist.
 const SKIP_CODES = new Set(['PPLX', 'PPLH', 'PPLQ', 'PPLW', 'PPLCH'])
 const towns = []
 for (const line of fs.readFileSync(path.join(srcDir, 'cities1000.txt'), 'utf8').split('\n')) {
   const f = line.split('\t')
   if (f.length < 15 || f[6] !== 'P' || SKIP_CODES.has(f[7])) continue
-  towns.push([round(+f[4]), round(+f[5]), f[1], f[8]])
+  const town = [round(+f[4]), round(+f[5]), f[1], f[8]]
+  const state = STATE_COUNTRIES.has(f[8]) && states.get(`${f[8]}.${f[10]}`)
+  if (state) town.push(state)
+  towns.push(town)
 }
 
 const outDir = path.join(__dirname, '..', 'data')
