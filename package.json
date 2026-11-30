@@ -1,7 +1,7 @@
 {
   "name": "randommap",
   "version": "1.0.0",
-  "description": "Bluesky bot that travels the Earth posting aerial images @arandommap.bsky.social",
+  "description": "Bluesky bot that travels the Earth posting aerial images @randommap.fyi",
   "main": "app.js",
   "dependencies": {
     "@atproto/api": "^0.18.17",

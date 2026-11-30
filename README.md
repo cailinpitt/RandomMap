@@ -1,11 +1,11 @@
 # RandomMap
 <p align="center">
-    <a href = "https://bsky.app/profile/arandommap.bsky.social">
+    <a href = "https://bsky.app/profile/randommap.fyi">
         <img src = "./screenshot.png" alt = "Bluesky Screenshot" />
     </a>
 </p>
 
-[@arandommap.bsky.social](https://bsky.app/profile/arandommap.bsky.social) is a Bluesky bot that runs every hour on a Raspberry Pi and posts aerial images of the Earth. Inspired by the [Earth View extension for Google Chrome](https://chrome.google.com/webstore/detail/earth-view-from-google-ea/bhloflhklmhfpedakmangadcdofhnnoh?hl=en). I had a five hour layover and decided to be productive.
+[@randommap.fyi](https://bsky.app/profile/randommap.fyi) is a Bluesky bot that runs every hour on a Raspberry Pi and posts aerial images of the Earth. Inspired by the [Earth View extension for Google Chrome](https://chrome.google.com/webstore/detail/earth-view-from-google-ea/bhloflhklmhfpedakmangadcdofhnnoh?hl=en). I had a five hour layover and decided to be productive.
 
 # How it works
 RandomMap **travels**. Each hour it usually moves 50–280 miles on from its last stop, roughly keeping its heading, so over days it crosses deserts, follows coastlines and wanders across continents. About 1 in 8 stops it takes a flight somewhere new, and very rarely it makes a special stop at a famous landmark or the exact opposite side of the Earth.
