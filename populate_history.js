@@ -1,70 +1,105 @@
+// Rebuild visits.jsonl from the bot's entire Bluesky post history, so stop
+// counts, country totals and "first visit" milestones are accurate.
+//
+//   node populate_history.js           # refuses if visits.jsonl already exists
+//   node populate_history.js --force   # overwrite it
+//
+// Old posts don't carry weather/elevation, so those fields stay null.
+
 const fs = require('fs-extra')
 const { AtpAgent } = require('@atproto/api')
 const { bluesky } = require('./keys.js')
+const config = require('./lib/config')
+const { cleanLegacyName, writeAll } = require('./lib/history')
+const { countryAt } = require('./lib/land')
 
-const agent = new AtpAgent({
-  service: bluesky.service,
-})
+const agent = new AtpAgent({ service: bluesky.service })
 
-const HISTORY_FILE = './location_history.json'
+// Coordinates are always on their own line as "lat, lon" with decimals, which
+// keeps this from matching things like "8,412 mi" elsewhere in the post.
+const COORDS = /^(-?\d+\.\d+), (-?\d+\.\d+)$/m
 
-// Extract coordinates and location from post text
-const parsePost = (postText) => {
-  // Extract "Somewhere near X" location name
-  const locationMatch = postText.match(/Somewhere (?:near|in|remote in) (.+?)\n/)
-  const locationName = locationMatch ? locationMatch[1].trim() : null
-  
-  // Extract coordinates (format: "XX.XXXXX, YY.YYYYY")
-  const coordMatch = postText.match(/([-\d.]+),\s*([-\d.]+)/)
-  if (!coordMatch) return null
-  
-  const lat = parseFloat(coordMatch[1])
-  const lon = parseFloat(coordMatch[2])
-  
-  if (isNaN(lat) || isNaN(lon)) return null
-  
-  return {
-    lat,
-    lon,
-    locationName: locationName || 'Unknown Location',
-  }
+const parsePost = (text) => {
+  const coords = text.match(COORDS)
+  if (!coords) return null // recaps and anything else that isn't a stop
+  const lat = parseFloat(coords[1])
+  const lon = parseFloat(coords[2])
+  if (Number.isNaN(lat) || Number.isNaN(lon)) return null
+
+  // Headline is the first line, minus any trailing flag emoji.
+  const title = text.split('\n')[0].replace(/[\u{1F1E6}-\u{1F1FF}]{2}\s*$/u, '').trim()
+  let locationName = null
+  const remote = title.match(/^(?:Somewhere near )?Somewhere remote in (.+)$/)
+  const near = title.match(/^Somewhere near (.+)$/)
+  if (remote) locationName = `Remote ${remote[1]}`
+  else if (near) locationName = cleanLegacyName(near[1])
+
+  return { lat, lon, locationName: locationName || 'Unknown location', remote: !!remote }
 }
 
-const populateHistory = async () => {
+const populate = async () => {
+  if (fs.existsSync(config.VISITS_FILE) && !process.argv.includes('--force')) {
+    console.error(`${config.VISITS_FILE} already exists; pass --force to overwrite it.`)
+    process.exit(1)
+  }
+
   await agent.login(bluesky)
-  
-  console.log(`Fetching recent posts from @${bluesky.identifier}...`)
-  
-  const response = await agent.getAuthorFeed({
-    actor: bluesky.identifier,
-    limit: 8,
-  })
-  
-  const history = []
-  
-  for (const item of response.data.feed) {
-    const post = item.post
-    const text = post.record.text
-    
-    const parsed = parsePost(text)
-    if (parsed) {
-      history.push({
+  console.log(`Fetching all posts from @${bluesky.identifier}...`)
+
+  const found = []
+  let cursor
+  do {
+    const { data } = await agent.getAuthorFeed({
+      actor: agent.assertDid,
+      limit: 100,
+      cursor,
+      filter: 'posts_no_replies',
+    })
+    for (const item of data.feed) {
+      if (item.reason) continue // reposts
+      if (item.post.author.did !== agent.assertDid) continue
+      const parsed = parsePost(item.post.record.text || '')
+      if (!parsed) continue
+      found.push({
         ...parsed,
-        timestamp: new Date(post.record.createdAt).getTime(),
+        timestamp: new Date(item.post.record.createdAt).getTime(),
+        uri: item.post.uri,
       })
-      console.log(`Found: ${parsed.locationName} (${parsed.lat}, ${parsed.lon})`)
     }
-  }
-  
-  history.sort((a, b) => b.timestamp - a.timestamp)
-  
-  await fs.writeFile(HISTORY_FILE, JSON.stringify(history, null, 2))
-  
-  console.log(`\nSaved ${history.length} locations to ${HISTORY_FILE}`)
-  console.log('\nRecent journey:')
-  history.forEach((loc, idx) => {
-    console.log(`${idx + 1}. ${loc.locationName}`)
+    cursor = data.cursor
+    process.stdout.write(`\r  ${found.length} stops so far`)
+  } while (cursor)
+  console.log()
+
+  found.sort((a, b) => a.timestamp - b.timestamp)
+  const visits = found.map((v, i) => {
+    const country = countryAt(v.lat, v.lon)
+    return {
+      n: i + 1,
+      lat: v.lat,
+      lon: v.lon,
+      locationName: v.locationName,
+      remote: v.remote,
+      country: country?.name ?? null,
+      countryCode: country?.iso2 ?? null,
+      continent: country?.continent ?? null,
+      // Before journey mode every stop was an independent jump.
+      leg: i === 0 ? 'start' : 'flight',
+      timestamp: v.timestamp,
+      uri: v.uri,
+    }
+  })
+
+  writeAll(visits)
+  const countries = new Set(visits.map((v) => v.countryCode || v.country).filter(Boolean))
+  console.log(`Saved ${visits.length} stops (${countries.size} countries & territories) to ${config.VISITS_FILE}`)
+}
+
+if (require.main === module) {
+  populate().catch((err) => {
+    console.error(err)
+    process.exitCode = 1
   })
 }
 
-populateHistory().catch(console.error)
+module.exports = { parsePost }

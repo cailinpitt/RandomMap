@@ -1,20 +1,16 @@
 {
   "name": "randommap",
   "version": "1.0.0",
-  "description": "Bluesky bot that tweets random aerial images of the Earth @arandommap.bsky.social",
+  "description": "Bluesky bot that travels the Earth posting aerial images @arandommap.bsky.social",
   "main": "app.js",
   "dependencies": {
     "@atproto/api": "^0.18.17",
-    "axios": "^0.19.2",
     "fs-extra": "^9.1.0",
-    "googlemaps": "^1.12.0",
-    "node-emoji": "^1.11.0",
-    "path": "^0.12.7",
-    "random-float": "^1.0.0",
     "sharp": "^0.34.5"
   },
   "scripts": {
-    "local": "node app.js"
+    "start": "node app.js",
+    "dry-run": "node app.js --dry-run"
   },
   "repository": {
     "type": "git",
@@ -25,5 +21,8 @@
   "bugs": {
     "url": "https://github.com/CailinPitt/RandomMap/issues"
   },
-  "homepage": "https://github.com/CailinPitt/RandomMap#readme"
+  "homepage": "https://github.com/CailinPitt/RandomMap#readme",
+  "engines": {
+    "node": ">=18.17"
+  }
 }

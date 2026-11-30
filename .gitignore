@@ -29,3 +29,6 @@ assets/
 
 cron.log
 banner_state.json
+visits.jsonl
+recap_state.json
+archive/
