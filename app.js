@@ -9,6 +9,7 @@
 //   --video         force the zoom-in video reply this run
 //   --recap         force the weekly recap this run
 //   --banner        force a banner rebuild this run
+//   --at=LAT,LON[,ZOOM]  go to this exact spot (testing; pair with --dry-run)
 
 const fs = require('fs-extra')
 const config = require('./lib/config')
@@ -56,6 +57,7 @@ const bannerRebuildDue = () => {
   return due
 }
 
+// Returns the reply's { uri, cid } so a later reply can chain under it, or null.
 const postVideoReply = async ({ lat, lon, zoom, place, posted }) => {
   runEvent.video_attempted = true
   if (!(await hasFfmpeg())) {
@@ -72,21 +74,25 @@ const postVideoReply = async ({ lat, lon, zoom, place, posted }) => {
       alt: `Satellite zoom from orbit down to ${place.label}`,
     })
     const parent = { uri: posted.uri, cid: posted.cid }
-    await client.post({
+    const reply = await client.post({
       text: '🎬 Zooming in from orbit',
       facets: [],
       embed,
       reply: { root: parent, parent },
     })
     runEvent.video_posted = true
+    return reply
   } catch (err) {
     runEvent.video_failed = true
     console.log('Video reply failed:', err.message)
+    return null
   }
 }
 
 // Then-and-now crossfade, as a reply, only when the place visibly changed.
-const postThenNowReply = async ({ lat, lon, zoom, place, posted }) => {
+// `parent` is what it replies under: the zoom video if one was posted (so the
+// thread reads post → zoom → then/now), otherwise the post itself.
+const postThenNowReply = async ({ lat, lon, zoom, place, posted, parent }) => {
   runEvent.thennow_checked = true
   try {
     console.log('Checking then and now...')
@@ -101,12 +107,12 @@ const postThenNowReply = async ({ lat, lon, zoom, place, posted }) => {
       ...video,
       alt: `Satellite imagery of ${place.label} in ${pair.thenYear}, fading to ${pair.nowYear}`,
     })
-    const parent = { uri: posted.uri, cid: posted.cid }
+    const root = { uri: posted.uri, cid: posted.cid }
     await client.post({
       text: `🕰️ Then and now: ${pair.thenYear} → ${pair.nowYear}\n${pair.credit}`,
       facets: [],
       embed,
-      reply: { root: parent, parent },
+      reply: { root, parent: parent ? { uri: parent.uri, cid: parent.cid } : root },
     })
     runEvent.thennow_posted = true
     runEvent.thennow_source = pair.source
@@ -119,7 +125,13 @@ const postThenNowReply = async ({ lat, lon, zoom, place, posted }) => {
 
 /** Try candidate stops until one has interesting imagery. `lastTwo` is oldest first. */
 const findStop = async (lastTwo) => {
-  const gen = candidates(lastTwo)
+  const at = process.argv.find((a) => a.startsWith('--at='))
+  const gen = at
+    ? (function* () {
+        const [lat, lon, zoom] = at.slice(5).split(',').map(Number)
+        while (true) yield { lat, lon, zoom: zoom || undefined, leg: 'flight', country: countryAt(lat, lon) }
+      })()
+    : candidates(lastTwo)
   for (let attempt = 1; attempt <= config.MAX_LOCATION_TRIES; attempt++) {
     const stop = gen.next().value
     runEvent.tries = attempt
@@ -287,10 +299,11 @@ const run = async () => {
   // --- Zoom-in video, as a reply under the image post ---------------------------
   // Bluesky posts can't mix images and video, so the video goes in a reply.
   // A failure here never affects the main post.
+  let videoReply = null
   if (args.has('--video') || Math.random() < config.VIDEO_PROBABILITY) {
-    await postVideoReply({ lat, lon, zoom, place, posted })
+    videoReply = await postVideoReply({ lat, lon, zoom, place, posted })
   }
-  await postThenNowReply({ lat, lon, zoom, place, posted })
+  await postThenNowReply({ lat, lon, zoom, place, posted, parent: videoReply })
 
   runEvent.stage = 'record'
   const recentVisits = [visit, ...recent(config.JOURNEY_LENGTH - 1)]
