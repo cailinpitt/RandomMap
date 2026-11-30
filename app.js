@@ -31,6 +31,7 @@ const { nearestTown } = require('./lib/places')
 const { buildRecap, markRecapDone, pruneThumbs, recapDue, saveThumb } = require('./lib/recap')
 const { buildBio, buildPost, describePlace, distanceText, num } = require('./lib/text')
 const { buildZoomVideo, hasFfmpeg } = require('./lib/video')
+const { buildCrossfade, findThenNow } = require('./lib/thenNow')
 const telemetry = require('./lib/telemetry')
 
 const args = new Set(process.argv.slice(2))
@@ -81,6 +82,38 @@ const postVideoReply = async ({ lat, lon, zoom, place, posted }) => {
   } catch (err) {
     runEvent.video_failed = true
     console.log('Video reply failed:', err.message)
+  }
+}
+
+// Then-and-now crossfade, as a reply, only when the place visibly changed.
+const postThenNowReply = async ({ lat, lon, zoom, place, posted }) => {
+  runEvent.thennow_checked = true
+  try {
+    console.log('Checking then and now...')
+    const pair = await findThenNow(lat, lon, zoom)
+    if (!pair) return
+    if (!(await hasFfmpeg())) {
+      console.log('ffmpeg not installed, skipping then/now')
+      return
+    }
+    const video = await buildCrossfade(pair, config.ASSET_DIR)
+    const embed = await client.videoEmbed({
+      ...video,
+      alt: `Satellite imagery of ${place.label} in ${pair.thenYear}, fading to ${pair.nowYear}`,
+    })
+    const parent = { uri: posted.uri, cid: posted.cid }
+    await client.post({
+      text: `🕰️ Then and now: ${pair.thenYear} → ${pair.nowYear}\n${pair.credit}`,
+      facets: [],
+      embed,
+      reply: { root: parent, parent },
+    })
+    runEvent.thennow_posted = true
+    runEvent.thennow_source = pair.source
+    runEvent.thennow_years = `${pair.thenYear}-${pair.nowYear}`
+  } catch (err) {
+    runEvent.thennow_failed = true
+    console.log('Then/now reply failed:', err.message)
   }
 }
 
@@ -257,6 +290,7 @@ const run = async () => {
   if (args.has('--video') || Math.random() < config.VIDEO_PROBABILITY) {
     await postVideoReply({ lat, lon, zoom, place, posted })
   }
+  await postThenNowReply({ lat, lon, zoom, place, posted })
 
   runEvent.stage = 'record'
   const recentVisits = [visit, ...recent(config.JOURNEY_LENGTH - 1)]
