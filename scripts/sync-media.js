@@ -37,7 +37,8 @@ const STAGE_ONLY = !!arg('stage-only')
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-const getJSON = async (url, tries = 4) => {
+// Retries transient errors with backoff (2s, 4s, ... ~1 min).
+const getJSON = async (url, tries = 6) => {
   for (let i = 0; ; i++) {
     const res = await fetch(url)
     if (res.ok) return res.json()
@@ -46,7 +47,7 @@ const getJSON = async (url, tries = 4) => {
   }
 }
 
-const getBlob = async (pds, did, cid, tries = 4) => {
+const getBlob = async (pds, did, cid, tries = 6) => {
   for (let i = 0; ; i++) {
     const res = await fetch(`${pds}/xrpc/com.atproto.sync.getBlob?did=${did}&cid=${cid}`)
     if (res.ok) return Buffer.from(await res.arrayBuffer())
@@ -177,7 +178,14 @@ const main = async () => {
     for (let j = 0; j < batch.length; j += 25) {
       const chunk = batch.slice(j, j + 25)
       const qs = chunk.map((v) => `uris=${encodeURIComponent(v.uri)}`).join('&')
-      const { posts } = await getJSON(`${API}/app.bsky.feed.getPosts?${qs}`)
+      let posts
+      try {
+        ;({ posts } = await getJSON(`${API}/app.bsky.feed.getPosts?${qs}`))
+      } catch (err) {
+        // Bluesky API hiccup: skip these stops; the next run retries them.
+        console.log(`  Skipping stops #${chunk[0].n}–#${chunk.at(-1).n} for now: ${err.message}`)
+        continue
+      }
       const byPost = new Map(posts.map((p) => [p.uri, p]))
       for (const v of chunk) {
         const p = byPost.get(v.uri)
