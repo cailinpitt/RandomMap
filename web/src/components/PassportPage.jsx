@@ -1,5 +1,4 @@
-import maplibregl from 'maplibre-gl'
-import 'maplibre-gl/dist/maplibre-gl.css'
+import maplibregl from '../lib/maplibre.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { loadPassport, loadWorld } from '../lib/data.js'
 import { dateLabel, flag, num } from '../lib/format.js'

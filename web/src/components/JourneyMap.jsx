@@ -1,5 +1,4 @@
-import maplibregl from 'maplibre-gl'
-import 'maplibre-gl/dist/maplibre-gl.css'
+import maplibregl from '../lib/maplibre.js'
 import { useEffect, useRef } from 'react'
 import { useDark } from '../lib/theme.js'
 
