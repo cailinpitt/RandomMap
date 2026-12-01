@@ -1,0 +1,62 @@
+import { num } from '../lib/format.js'
+import { Link } from '../lib/router.jsx'
+import { setDark, useDark } from '../lib/theme.js'
+
+function NavLink({ to, active, children }) {
+  return (
+    <Link
+      to={to}
+      className={`rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors ${
+        active
+          ? 'bg-slate-100 text-slate-900 dark:bg-gh-subtle dark:text-slate-100'
+          : 'text-slate-600 hover:text-slate-900 dark:text-gh-muted dark:hover:text-slate-100'
+      }`}
+    >
+      {children}
+    </Link>
+  )
+}
+
+export default function Header({ path, totals }) {
+  const dark = useDark()
+  return (
+    <header className="relative z-20 h-14 border-b border-slate-200 dark:border-gh-border bg-white dark:bg-gh-surface">
+      <div className="flex h-full items-center justify-between gap-3 px-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link to="/" className="flex items-center gap-2 text-lg font-bold tracking-tight hover:opacity-80 transition-opacity">
+            <span aria-hidden="true">🗺️</span> RandomMap
+          </Link>
+          {totals && (
+            <span className="hidden md:inline text-xs text-slate-500 dark:text-gh-muted">
+              {num(totals.stops)} stops · {totals.countries} of {totals.ofCountries} countries
+            </span>
+          )}
+        </div>
+        <nav className="flex items-center gap-1">
+          <NavLink to="/" active={path === '/' || path.startsWith('/stop/')}>
+            <span aria-hidden="true">📍</span> <span className="hidden sm:inline">Journey</span>
+          </NavLink>
+          <NavLink to="/passport" active={path === '/passport'}>
+            <span aria-hidden="true">🛂</span> <span className="hidden sm:inline">Passport</span>
+          </NavLink>
+          <a
+            href="https://bsky.app/profile/randommap.fyi"
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-gh-muted dark:hover:text-slate-100 transition-colors"
+          >
+            <span aria-hidden="true">🦋</span> <span className="hidden sm:inline">Follow</span>
+          </a>
+          <button
+            type="button"
+            onClick={() => setDark(!dark)}
+            aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="ml-1 rounded-lg border border-slate-200 dark:border-gh-border px-2 py-1 text-sm hover:bg-slate-100 dark:hover:bg-gh-subtle transition-colors"
+          >
+            {dark ? '☀️' : '🌙'}
+          </button>
+        </nav>
+      </div>
+    </header>
+  )
+}

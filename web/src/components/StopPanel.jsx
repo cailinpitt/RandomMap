@@ -1,0 +1,320 @@
+import { useEffect, useState } from 'react'
+import { loadStop } from '../lib/data.js'
+import { dateTimeLabel, flag, LEG_EMOJI, num, RECENT_DOTS, timeAgo } from '../lib/format.js'
+import { Link } from '../lib/router.jsx'
+
+const IMAGE_TABS = {
+  satellite: { emoji: '🛰️', label: 'Satellite' },
+  hybrid: { emoji: '🏷️', label: 'Labels' },
+  locator: { emoji: '📍', label: 'Where' },
+  street: { emoji: '🚶', label: 'Street' },
+}
+
+const LEADING_EMOJI = /^((?:\p{Regional_Indicator}{2}|\p{Extended_Pictographic}️?(?:‍\p{Extended_Pictographic}️?)*))\s*/u
+const EMOJI_ONLY = /^[\p{Extended_Pictographic}\p{Regional_Indicator}️‍\s]+$/u
+
+/**
+ * The post as lines of segments ({ text, uri? }), using the post's link
+ * facets (UTF-8 byte ranges) so links like "📖 About Wright, Wyoming" work.
+ */
+const richLines = (text, links = []) => {
+  const bytes = new TextEncoder().encode(text)
+  const dec = new TextDecoder()
+  const segs = []
+  let pos = 0
+  for (const l of [...links].sort((a, b) => a.start - b.start)) {
+    if (l.start < pos || l.end > bytes.length) continue
+    if (l.start > pos) segs.push({ text: dec.decode(bytes.slice(pos, l.start)) })
+    segs.push({ text: dec.decode(bytes.slice(l.start, l.end)), uri: l.uri })
+    pos = l.end
+  }
+  if (pos < bytes.length) segs.push({ text: dec.decode(bytes.slice(pos)) })
+
+  // Split segments on newlines into lines.
+  const lines = [[]]
+  for (const seg of segs) {
+    seg.text.split('\n').forEach((part, i) => {
+      if (i > 0) lines.push([])
+      if (part) lines[lines.length - 1].push({ ...seg, text: part })
+    })
+  }
+  return lines
+    .map((line) => line.filter((s) => s.text))
+    .filter((line) => line.some((s) => s.text.trim()))
+}
+
+/**
+ * Split a post into headline, context lines (each with its leading emoji as
+ * an icon, and any links kept) and the trailing emoji "flavor" line. The
+ * coordinates line is skipped; the panel shows them separately.
+ */
+const parsePost = (text, links) => {
+  if (!text) return { headline: null, lines: [], flavor: null }
+  const [headline, , ...rest] = richLines(text, links)
+  const lines = []
+  let flavor = null
+  for (const segs of rest) {
+    const plain = segs.map((s) => s.text).join('').trim()
+    if (EMOJI_ONLY.test(plain)) {
+      flavor = plain
+      continue
+    }
+    // Peel the leading emoji off the first segment to use as the icon.
+    const first = { ...segs[0], text: segs[0].text.trimStart() }
+    const m = first.text.match(LEADING_EMOJI)
+    if (m) first.text = first.text.slice(m[0].length)
+    lines.push({ icon: m ? m[1] : '•', key: plain, segs: [first, ...segs.slice(1)].filter((s) => s.text) })
+  }
+  return { headline: headline?.map((s) => s.text).join('').trim(), lines, flavor }
+}
+
+function SectionTitle({ children }) {
+  return (
+    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-gh-muted mb-2">{children}</h3>
+  )
+}
+
+function ImageViewer({ images }) {
+  const [active, setActive] = useState(0)
+  useEffect(() => setActive(0), [images])
+  if (!images?.length) {
+    return (
+      <div className="aspect-square rounded-xl border border-dashed border-slate-300 dark:border-gh-border grid place-items-center text-sm text-slate-400">
+        No images for this stop
+      </div>
+    )
+  }
+  const img = images[Math.min(active, images.length - 1)]
+  return (
+    <div>
+      <a href={img.full} target="_blank" rel="noreferrer" className="block">
+        <img
+          key={img.full}
+          src={img.full}
+          alt={img.alt || ''}
+          className="aspect-square w-full rounded-xl object-cover bg-slate-200 dark:bg-gh-subtle border border-slate-200 dark:border-gh-border"
+        />
+      </a>
+      {images.length > 1 && (
+        <div className="mt-2 grid grid-cols-4 gap-2">
+          {images.map((im, i) => {
+            const tab = IMAGE_TABS[im.kind] || { emoji: '🖼️', label: 'Image' }
+            return (
+              <button
+                key={im.thumb}
+                type="button"
+                onClick={() => setActive(i)}
+                className={`group relative overflow-hidden rounded-lg border text-left transition ${
+                  i === active
+                    ? 'border-route ring-2 ring-route/30'
+                    : 'border-slate-200 dark:border-gh-border hover:border-slate-400 dark:hover:border-slate-500'
+                }`}
+              >
+                <img src={im.thumb} alt="" className="aspect-square w-full object-cover bg-slate-200 dark:bg-gh-subtle" />
+                <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-1.5 pb-1 pt-4 text-[11px] font-medium text-white">
+                  {tab.emoji} {tab.label}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Caption for a video reply: its first line (e.g. "🎬 Zooming in from orbit",
+// "🕰️ Then and now: 2011 → 2025"); any further lines are the imagery credit.
+const videoCaption = (v) => {
+  const [title, ...rest] = v.text.split('\n')
+  return { title, credit: rest.join(' ').trim() }
+}
+
+function Videos({ videos }) {
+  if (!videos?.length) return null
+  return (
+    <section className="space-y-4">
+      {videos.map((v) => {
+        const { title, credit } = videoCaption(v)
+        return (
+          <figure key={v.mp4}>
+            <figcaption className="mb-2 text-sm font-semibold text-slate-800 dark:text-slate-200">{title}</figcaption>
+            <video
+              src={v.mp4}
+              poster={v.poster || undefined}
+              controls
+              playsInline
+              muted
+              loop
+              preload="metadata"
+              aria-label={v.alt || title}
+              className="w-full rounded-xl border border-slate-200 dark:border-gh-border bg-black"
+              style={v.w && v.h ? { aspectRatio: `${v.w} / ${v.h}` } : undefined}
+            />
+            {credit && <p className="mt-1.5 text-[11px] text-slate-500 dark:text-gh-muted">{credit}</p>}
+          </figure>
+        )
+      })}
+    </section>
+  )
+}
+
+function RecentJourney({ stops, currentN }) {
+  const recent = stops.slice(-8).reverse()
+  return (
+    <section>
+      <SectionTitle>Recent journey</SectionTitle>
+      <ol className="space-y-1">
+        {recent.map((s, i) => (
+          <li key={s.n}>
+            <Link
+              to={s.n === currentN ? '/' : `/stop/${s.n}`}
+              className="flex items-center gap-2 rounded-lg px-2 py-1.5 -mx-2 hover:bg-slate-100 dark:hover:bg-gh-subtle transition-colors"
+            >
+              <span aria-hidden="true">{RECENT_DOTS[i]}</span>
+              <span className="min-w-0 flex-1 truncate text-sm">
+                {s.name} <span aria-hidden="true">{flag(s.cc)}</span>
+              </span>
+              <span className="shrink-0 text-xs text-slate-500 dark:text-gh-muted">
+                {LEG_EMOJI[s.leg]} {timeAgo(s.t)}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
+/** Details for one stop. `isCurrent` = the bot's latest stop. */
+export default function StopPanel({ n, isCurrent, journey }) {
+  const [stop, setStop] = useState(null)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    let live = true
+    setError(null)
+    loadStop(n)
+      .then((s) => live && setStop(s))
+      .catch((e) => live && setError(e.message))
+    return () => {
+      live = false
+    }
+  }, [n])
+
+  if (error) return <p className="p-5 text-sm text-red-600">Couldn’t load stop #{n}: {error}</p>
+  if (!stop || stop.n !== n) {
+    return (
+      <div className="p-5 space-y-3 animate-pulse">
+        <div className="h-3 w-24 rounded bg-slate-200 dark:bg-gh-subtle" />
+        <div className="h-6 w-3/4 rounded bg-slate-200 dark:bg-gh-subtle" />
+        <div className="aspect-square rounded-xl bg-slate-200 dark:bg-gh-subtle" />
+      </div>
+    )
+  }
+
+  const { headline, lines, flavor } = parsePost(stop.text, stop.links)
+  const title = headline || stop.name
+  const coords = `${stop.lat.toFixed(5)}, ${stop.lon.toFixed(5)}`
+
+  return (
+    <div className="p-5 space-y-5">
+      <header>
+        <div className="flex items-center justify-between gap-3 text-xs">
+          {isCurrent ? (
+            <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider text-route">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inset-0 rounded-full bg-route animate-ping2" />
+                <span className="relative h-2 w-2 rounded-full bg-route" />
+              </span>
+              Current stop · #{num(stop.n)}
+            </span>
+          ) : (
+            <span className="font-semibold uppercase tracking-wider text-slate-500 dark:text-gh-muted">
+              Stop #{num(stop.n)}
+            </span>
+          )}
+          <time className="text-slate-500 dark:text-gh-muted" dateTime={new Date(stop.t * 1000).toISOString()} title={dateTimeLabel(stop.t)}>
+            {timeAgo(stop.t)}
+          </time>
+        </div>
+        <h2 className="mt-1.5 text-xl font-bold tracking-tight leading-snug text-slate-900 dark:text-slate-100">
+          {title}
+        </h2>
+        <a
+          href={`https://www.google.com/maps?q=${stop.lat},${stop.lon}`}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-1 inline-block font-mono text-xs text-slate-500 dark:text-gh-muted hover:text-route"
+        >
+          {coords} ↗
+        </a>
+      </header>
+
+      <ImageViewer images={stop.images} />
+
+      <Videos videos={stop.videos} />
+
+      {lines.length > 0 && (
+        <ul className="space-y-1.5">
+          {lines.map((l) => (
+            <li key={l.key} className="flex gap-2.5 text-sm leading-snug text-slate-700 dark:text-slate-300">
+              <span className="w-5 shrink-0 text-center" aria-hidden="true">
+                {l.icon}
+              </span>
+              <span>
+                {l.segs.map((seg, i) =>
+                  seg.uri ? (
+                    <a
+                      key={i}
+                      href={seg.uri}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-medium text-sky-700 dark:text-sky-400 underline decoration-sky-700/30 underline-offset-2 hover:decoration-current"
+                    >
+                      {seg.text}
+                    </a>
+                  ) : (
+                    <span key={i}>{seg.text}</span>
+                  )
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {flavor && <p className="text-lg tracking-widest" aria-hidden="true">{flavor}</p>}
+
+      <nav className="flex items-center gap-2">
+        {stop.prev && (
+          <Link
+            to={`/stop/${stop.prev}`}
+            className="flex-1 rounded-lg border border-slate-200 dark:border-gh-border bg-white dark:bg-gh-subtle px-3 py-2 text-center text-sm font-medium hover:border-slate-400 dark:hover:border-slate-500 transition-colors"
+          >
+            ← Previous
+          </Link>
+        )}
+        {stop.next ? (
+          <Link
+            to={stop.next === journey?.stops.at(-1)?.n ? '/' : `/stop/${stop.next}`}
+            className="flex-1 rounded-lg border border-slate-200 dark:border-gh-border bg-white dark:bg-gh-subtle px-3 py-2 text-center text-sm font-medium hover:border-slate-400 dark:hover:border-slate-500 transition-colors"
+          >
+            Next →
+          </Link>
+        ) : null}
+        {stop.post && (
+          <a
+            href={stop.post}
+            target="_blank"
+            rel="noreferrer"
+            className="flex-1 rounded-lg bg-sky-600 hover:bg-sky-700 px-3 py-2 text-center text-sm font-medium text-white transition-colors"
+          >
+            🦋 Bluesky
+          </a>
+        )}
+      </nav>
+
+      {isCurrent && journey && <RecentJourney stops={journey.stops} currentN={stop.n} />}
+    </div>
+  )
+}

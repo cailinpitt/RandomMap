@@ -12,6 +12,7 @@
 
 #Ignore yml files
 *.yml
+!.github/workflows/*.yml
 
 node_modules/
 

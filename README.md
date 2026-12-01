@@ -65,5 +65,15 @@ Extra flags for testing: `--video`, `--recap` and `--banner` force those feature
 ## Monitoring
 Each run and each backup pushes one event to Grafana Cloud Loki for the health dashboard; setup and the event fields are in [docs/MONITORING.md](docs/MONITORING.md).
 
+## Website
+[randommap.fyi](https://randommap.fyi) follows the journey: the current stop, a page for every stop, and a passport of countries visited. The site is in `web/` (Vite, React, Tailwind, MapLibre) and is deployed to GitHub Pages by `.github/workflows/pages.yml` when `web/` changes.
+
+Its data and media live in the `randommap-data` R2 bucket, served at `data.randommap.fyi`:
+- `scripts/sync-media.js` archives each stop's images and video replies from Bluesky (originals, WebP web versions and thumbnails).
+- `scripts/export-web.js` writes the journey JSON the site reads.
+- `scripts/publish-web.sh` runs both and uploads what changed; cron runs it after each post.
+
+For local development, `node scripts/export-web.js` writes data into `web/public/data`, then `cd web && npm run dev`.
+
 ## Backups
 `randommap.db` is backed up daily to Cloudflare R2; setup and restore steps are in [docs/BACKUPS.md](docs/BACKUPS.md).
