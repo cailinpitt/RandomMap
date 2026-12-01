@@ -48,8 +48,11 @@ const runEvent = { outcome: 'error', stage: 'start', tries: 0, rejected_plain: 0
 // Returns true when the profile banner is due for a rebuild, advancing (and
 // persisting) the run counter. The banner is a Static Maps request and the
 // journey only moves one stop per run, so it's rebuilt every few runs.
-const bannerRebuildDue = () => {
-  if (args.has('--banner')) return true
+const bannerRebuildDue = (force = false) => {
+  if (force || args.has('--banner')) {
+    if (!DRY_RUN) setState('runsSinceBanner', 0)
+    return true
+  }
   // No state yet → treat as due.
   const runsSinceBanner = getState('runsSinceBanner', config.BANNER_REBUILD_EVERY - 1) + 1
   const due = runsSinceBanner >= config.BANNER_REBUILD_EVERY
@@ -326,7 +329,10 @@ const run = async () => {
     countryCount: countries.size,
   })
   let banner = null
-  if (bannerRebuildDue()) {
+  // Rebuild early after a jump (flight, landmark, antipode) so the banner
+  // doesn't keep showing the old region for up to BANNER_REBUILD_EVERY hours.
+  const jumped = visit.leg !== 'walk'
+  if (bannerRebuildDue(jumped)) {
     console.log(`Rebuilding journey banner (${recentVisits.length} stops)`)
     banner = await buildBanner(recentVisits)
     await fs.writeFile(config.ASSET_DIR + 'banner.jpg', banner)
