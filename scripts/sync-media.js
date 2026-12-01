@@ -170,7 +170,9 @@ const main = async () => {
 
   const synced = new Set(db.prepare('SELECT n FROM media_sync').all().map((r) => r.n))
   const todo = visits.filter((v) => !synced.has(v.n)).slice(0, LIMIT)
-  if (!todo.length) return console.log('All stop images archived')
+  if (!todo.length) {
+    return console.log(RECENT_HOURS ? `No unarchived stops from the last ${RECENT_HOURS} hours` : 'All stop images archived')
+  }
   console.log(`Archiving images for ${todo.length} stop${todo.length === 1 ? '' : 's'}...`)
 
   const insert = db.prepare(`INSERT OR REPLACE INTO media (n, kind, idx, source, alt, caption, w, h, original, full, thumb, t)
