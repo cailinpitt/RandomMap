@@ -39,6 +39,9 @@ export default function Header({ path, totals }) {
           <NavLink to="/passport" active={path === '/passport'}>
             <span aria-hidden="true">🛂</span> <span className="hidden sm:inline">Passport</span>
           </NavLink>
+          <NavLink to="/about" active={path === '/about'}>
+            <span aria-hidden="true">ℹ️</span> <span className="hidden sm:inline">About</span>
+          </NavLink>
           <a
             href="https://bsky.app/profile/randommap.fyi"
             target="_blank"

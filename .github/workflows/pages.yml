@@ -1,6 +1,7 @@
 # Build web/ and publish it to GitHub Pages (randommap.fyi).
-# The site loads its data from https://data.randommap.fyi at runtime, so this
-# only needs to run when the site's code changes.
+# The site loads its data from https://data.randommap.fyi at runtime, so it
+# doesn't need rebuilding for new stops; the daily run just refreshes the
+# prerendered stop pages (link previews, search) and sitemap.xml.
 name: Deploy site
 
 on:
@@ -8,6 +9,8 @@ on:
     branches: [master]
     paths: ['web/**', '.github/workflows/pages.yml']
   workflow_dispatch:
+  schedule:
+    - cron: '17 9 * * *' # daily, 3:17 AM US Central
 
 permissions:
   contents: read
@@ -35,6 +38,7 @@ jobs:
       - run: npm run build
         env:
           VITE_DATA_URL: https://data.randommap.fyi/data
+          PRERENDER_DATA_URL: https://data.randommap.fyi/data
       # GitHub Pages serves 404.html for unknown paths; make it the app so
       # deep links like /stop/123 work.
       - run: cp dist/index.html dist/404.html

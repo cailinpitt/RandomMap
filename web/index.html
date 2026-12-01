@@ -3,10 +3,63 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#f8fafc" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f8fafc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)" />
+    <!-- PAGE-META:START (scripts/prerender.mjs rewrites this block per page) -->
     <title>RandomMap · a bot wandering the Earth</title>
-    <meta name="description" content="Follow @randommap.fyi as it wanders the planet one stop an hour: aerial imagery, weather, and a passport of every country visited." />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗺️</text></svg>" />
+    <meta name="description" content="Follow @randommap.fyi as it wanders the planet one stop an hour: aerial imagery, weather, the nearest town, and a passport of every country visited." />
+    <link rel="canonical" href="https://randommap.fyi/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="RandomMap · a bot wandering the Earth" />
+    <meta property="og:description" content="Follow @randommap.fyi as it wanders the planet one stop an hour: aerial imagery, weather, the nearest town, and a passport of every country visited." />
+    <meta property="og:url" content="https://randommap.fyi/" />
+    <meta property="og:image" content="https://randommap.fyi/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- PAGE-META:END -->
+    <meta property="og:site_name" content="RandomMap" />
+    <meta name="robots" content="index, follow" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="RandomMap" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="alternate" type="text/markdown" title="LLM guide" href="/llms.txt" />
+    <link rel="preconnect" href="https://data.randommap.fyi" crossorigin />
+    <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://randommap.fyi/#website",
+            "url": "https://randommap.fyi/",
+            "name": "RandomMap",
+            "description": "A bot that wanders the Earth, posting an aerial view of a new spot every hour, and a site following the whole journey.",
+            "inLanguage": "en-US",
+            "sameAs": ["https://bsky.app/profile/randommap.fyi", "https://github.com/cailinpitt/RandomMap"]
+          },
+          {
+            "@type": "Dataset",
+            "@id": "https://randommap.fyi/#dataset",
+            "name": "RandomMap journey",
+            "description": "Every stop the RandomMap bot has made: coordinates, place names, countries, weather, and aerial imagery, updated hourly.",
+            "url": "https://randommap.fyi/",
+            "isAccessibleForFree": true,
+            "includedInDataCatalog": { "@id": "https://randommap.fyi/#website" },
+            "distribution": [
+              { "@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": "https://data.randommap.fyi/data/journey.json" },
+              { "@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": "https://data.randommap.fyi/data/countries.json" }
+            ]
+          }
+        ]
+      }
+    </script>
     <script>
       // Apply the saved/OS theme before paint so there's no flash.
       ;(() => {
@@ -18,6 +71,23 @@
   </head>
   <body class="bg-slate-50 text-slate-900 dark:bg-gh-canvas dark:text-slate-100 antialiased">
     <div id="root"></div>
+    <noscript>
+      <main style="max-width: 40rem; margin: 2rem auto; padding: 0 1rem; font-family: system-ui, sans-serif; line-height: 1.5">
+        <h1>RandomMap</h1>
+        <p>
+          A bot that wanders the Earth, posting an aerial view of a new spot every hour to
+          <a href="https://bsky.app/profile/randommap.fyi">@randommap.fyi</a> on Bluesky. This site follows the journey
+          on an interactive map, which needs JavaScript.
+        </p>
+        <!-- PAGE-NOSCRIPT -->
+        <ul>
+          <li><a href="/passport">Passport: countries visited</a></li>
+          <li><a href="/about">About the bot</a></li>
+          <li><a href="https://data.randommap.fyi/data/journey.json">The full journey as JSON</a></li>
+          <li><a href="/llms.txt">Guide for AI agents (llms.txt)</a></li>
+        </ul>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

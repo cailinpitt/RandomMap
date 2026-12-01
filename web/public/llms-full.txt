@@ -1,0 +1,101 @@
+# RandomMap: full reference
+
+> RandomMap is a bot that wanders the Earth, posting an aerial view of a new spot every hour to Bluesky (@randommap.fyi). This file expands on [/llms.txt](https://randommap.fyi/llms.txt) with every field an agent needs to read the data.
+
+## How the journey works
+
+Each hour the bot picks its next stop:
+- `walk`: 50–280 miles on from the last stop, roughly continuing the same heading, landing on land.
+- `flight`: anywhere on land, area-weighted (sometimes near a river or coastline). About 12% of stops. Before journey mode began (late November 2026) every stop was an independent random jump, recorded as `flight`.
+- `landmark`: a rare hand-picked special stop (e.g. the Pyramids of Giza). `antipode`: the exact opposite side of the Earth from the last stop.
+- `start`: the very first stop.
+
+Candidate spots whose satellite image is too plain (ocean, ice, cloud, no imagery) are skipped. The post names the nearest town of 1,000+ people (GeoNames); within 40 miles it says "Somewhere 12 mi NW of <town>", otherwise "Somewhere remote in <country>" with a nearest-town line. US, Canadian and Australian towns are labeled with their state/province.
+
+Units are imperial (miles, feet, °F). Times are Unix seconds (UTC) unless noted.
+
+## Endpoints
+
+All public, no auth, CORS-enabled for the site. Base: https://data.randommap.fyi
+
+- /data/journey.json
+- /data/stops/<n>.json
+- /data/countries.json
+- /data/world.geojson
+- /media/<n>/... and /originals/<n>/... (images and videos)
+
+## journey.json
+
+```
+{
+  "generatedAt": "2026-12-01T03:14:57.000Z",
+  "totals": { "stops": 7085, "countries": 120, "ofCountries": 240 },
+  "stops": [[n, lat, lon, name, country, leg, t], ...]   // oldest first
+}
+```
+- `n`: stop number (integer, 1 = first post).
+- `lat`, `lon`: degrees, 4 decimal places.
+- `name`: short place label, e.g. "Kovel, Ukraine", "Peshtigo, Wisconsin", "Remote Mongolia". Older stops use the naming of the time (e.g. "Brest Region, Belarus").
+- `country`: ISO 3166-1 alpha-2 code, or the country name for areas Natural Earth leaves without a code (Somaliland, Northern Cyprus, Siachen Glacier). null if unknown (e.g. open ocean on very old stops).
+- `leg`: how the bot got here: `s` start, `w` walk, `f` flight, `l` landmark, `a` antipode.
+- `t`: when it was posted.
+
+## stops/<n>.json
+
+```
+{
+  "n": 7085, "lat": 60.12877, "lon": -108.54079,
+  "name": "Remote Canada", "remote": true,
+  "country": "Canada", "countryCode": "CA", "continent": "North America",
+  "leg": "walk", "legMi": 258, "landmark": null, "zoom": 13,
+  "tempF": 9.1, "elevationFt": 1263, "t": 1796089508,
+  "post": "https://bsky.app/profile/<did>/post/<rkey>",
+  "text": "<the post's full text>",
+  "links": [{ "start": 40, "end": 59, "uri": "https://..." }],
+  "images": [{ "kind": "satellite", "thumb": "...", "full": "...", "original": "...", "alt": "...", "w": 1280, "h": 1280 }],
+  "videos": [{ "kind": "zoom", "text": "🎬 Zooming in from orbit", "alt": "...", "w": 720, "h": 720, "poster": "...", "mp4": "...", "t": 1796089530 }],
+  "prev": 7084, "next": null
+}
+```
+- `text`: exactly as posted. First line is the headline, then the coordinates, then context lines (each starting with an emoji: 🧭 distance and direction from the last stop, ✈️ flight, 🏘️ nearest town, 🕓 local time, weather, ⛰️ elevation, 📖 Wikipedia), then a line of flavor emoji.
+- `links`: the post's link facets. `start`/`end` are UTF-8 byte offsets into `text`.
+- `images[].kind`: `satellite`, `hybrid` (satellite with labels), `locator` (zoomed-out map; a terrain view on older posts), `street` (street-level photo, credited in `alt`). `thumb` is ~400px. `original` (when present) is the file exactly as posted.
+- `videos[].kind`: `zoom` (zoom-in from orbit) or `thennow` (crossfade between old and new imagery; `text` includes the years and imagery credit).
+- `tempF`, `elevationFt`, `legMi`, `zoom` are null on older stops that predate them.
+- Media URLs point at data.randommap.fyi once a stop's media is archived; until then they may point at Bluesky's CDN (cdn.bsky.app).
+
+## countries.json
+
+```
+{
+  "generatedAt": "...", "total": 240,
+  "countries": [{ "cc": "BR", "name": "Brazil", "continent": "South America", "visits": 593,
+                  "first": { "n": 1, "t": 1769217496, "name": "Remote Brazil" },
+                  "last": { "n": 7058, "t": 1795999507, "name": "Bahia, Brazil" } }],
+  "unvisited": [{ "cc": "AF", "name": "Afghanistan", "continent": "Asia" }]
+}
+```
+- `countries` is sorted by first visit. `cc` uses the same keys as journey.json `country`.
+- Territories sharing a parent's code (e.g. Ashmore and Cartier Islands, AU) count toward the parent.
+
+## world.geojson
+
+FeatureCollection of simplified country MultiPolygons with `properties.cc` (same keys as above) and `properties.name`.
+
+## Media layout
+
+- `/media/<n>/<kind>.webp`: web version at the posted size (1280px; 640px on older stops).
+- `/media/<n>/<kind>-400.webp`: thumbnail.
+- `/media/<n>/<kind>.mp4` and `<kind>-poster.webp`: videos and their first frame.
+- `/originals/<n>/<kind>.<jpg|png>`: images exactly as posted.
+Media files are immutable and cached for a year.
+
+## Freshness
+
+Data updates a few minutes after each hourly post. JSON is cached for about a minute.
+
+## Credits and licensing
+
+Aerial imagery: Google Maps. Historical imagery: Esri World Imagery Wayback (Esri, Vantor, Earthstar Geographics). Country shapes: Natural Earth (public domain). Town names: GeoNames (CC BY 4.0). Weather and elevation: Open-Meteo. Articles: Wikipedia. Map tiles on the site: OpenFreeMap, © OpenStreetMap contributors.
+
+Source code: https://github.com/cailinpitt/RandomMap
