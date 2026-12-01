@@ -25,10 +25,14 @@ fi
 
 echo "=== $(date -Is) ==="
 
-# Media: its own lock, so a long backfill running separately doesn't block
-# the data export below (which falls back to Bluesky's copies meanwhile).
-flock -n tmp/sync-media.lock node scripts/sync-media.js --limit=50 \
-  || echo "media sync skipped (busy or failed)"
+# Media. New stops first, under their own lock so they're archived even while
+# a long backfill holds the main one; then a catch-up batch of anything older
+# that's still missing. The export below falls back to Bluesky's copies for
+# whatever isn't archived yet.
+flock -n tmp/sync-media-recent.lock node scripts/sync-media.js --recent-hours=6 \
+  || echo "recent media sync failed"
+flock -n tmp/sync-media.lock node scripts/sync-media.js --limit=100 \
+  || echo "catch-up media sync skipped (backfill running, or failed)"
 
 rm -rf "$OUT"
 node scripts/export-web.js --out="$OUT"

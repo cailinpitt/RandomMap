@@ -3,10 +3,13 @@
 // then-and-now). Same script for the one-time backfill and the hourly run;
 // progress is recorded in the media / media_sync tables, so it resumes.
 //
-//   node scripts/sync-media.js [--limit=N] [--stage-only]
+//   node scripts/sync-media.js [--limit=N] [--recent-hours=H] [--stage-only]
 //
 // Run from the repo root (uses ./randommap.db). Newest stops go first.
-//   --limit=N      archive at most N stops this run
+//   --limit=N          archive at most N stops this run
+//   --recent-hours=H   only stops posted in the last H hours (the hourly job
+//                      uses this so new stops are archived even while a long
+//                      backfill is running)
 //   --stage-only   write files to tmp/media-stage but don't upload or record
 //
 // Bucket layout (served at https://data.randommap.fyi):
@@ -27,12 +30,14 @@ const { open } = require('../lib/history')
 
 const run = promisify(execFile)
 const REMOTE = process.env.RCLONE_REMOTE || 'r2randommap-db:randommap-data'
-const STAGE = path.resolve('tmp/media-stage')
+// Separate staging dirs so a recent-only run and a backfill can run at once.
+const STAGE = path.resolve(process.argv.some((a) => a.startsWith('--recent-hours=')) ? 'tmp/media-stage-recent' : 'tmp/media-stage')
 const BATCH = 40 // stops per upload batch
 const API = 'https://public.api.bsky.app/xrpc'
 
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}`))
 const LIMIT = arg('limit=') ? +arg('limit=').split('=')[1] : Infinity
+const RECENT_HOURS = arg('recent-hours=') ? +arg('recent-hours=').split('=')[1] : null
 const STAGE_ONLY = !!arg('stage-only')
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -150,7 +155,10 @@ const syncVideos = async (db, did, pds, byUri) => {
 // --- Main -------------------------------------------------------------------------------
 const main = async () => {
   const db = open()
-  const visits = db.prepare('SELECT n, uri FROM visits WHERE uri IS NOT NULL ORDER BY n DESC').all()
+  const since = RECENT_HOURS ? Date.now() - RECENT_HOURS * 3600e3 : 0
+  const visits = db
+    .prepare('SELECT n, uri FROM visits WHERE uri IS NOT NULL AND timestamp >= ? ORDER BY n DESC')
+    .all(since)
   if (!visits.length) return console.log('No stops with posts yet')
   const did = visits[0].uri.split('/')[2]
   const pds = await pdsFor(did)
