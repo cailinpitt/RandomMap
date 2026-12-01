@@ -12,6 +12,8 @@ set -euo pipefail
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO_DIR"
 REMOTE="${RCLONE_REMOTE:-r2randommap-db:randommap-data}"
+# Same as the bot's cron line: prefer IPv4 for outgoing requests.
+export NODE_OPTIONS="${NODE_OPTIONS:---dns-result-order=ipv4first}"
 OUT="$REPO_DIR/tmp/web-data"
 mkdir -p tmp
 
