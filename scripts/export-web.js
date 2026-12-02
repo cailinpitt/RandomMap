@@ -10,6 +10,8 @@
 //   stops/<n>.json       one stop's full detail (post text, images, prev/next)
 //   countries.json       passport: per-country visits and first visit
 //   world.geojson        simplified country shapes for the passport map
+//   stats.json           totals, records and breakdowns for the stats page
+//   videos.json          every video reply (zoom-ins, then-and-now), newest first
 //
 // Images and videos: the archived copies on R2 (scripts/sync-media.js) for
 // stops that have been synced; otherwise the copies Bluesky already hosts for
@@ -35,6 +37,7 @@ const CACHE = path.join(ROOT, 'tmp', 'bsky-posts-cache.json')
 
 const countries = require(path.join(ROOT, 'data', 'countries.json'))
 const { countryName: nameForCode } = require(path.join(ROOT, 'lib', 'land.js'))
+const { haversineMi } = require(path.join(ROOT, 'lib', 'geo.js'))
 // Same lookup the bot uses (territories sharing a parent's code get the parent's name).
 const countryName = { get: nameForCode }
 
@@ -177,6 +180,105 @@ const worldGeoJSON = () => ({
     .filter(Boolean),
 })
 
+// --- Stats ---------------------------------------------------------------------------
+
+const buildStats = (visits, generatedAt) => {
+  const ref = (v, value) => ({
+    n: v.n,
+    name: v.location_name,
+    cc: v.country_code || v.country || null,
+    t: Math.round(v.timestamp / 1000),
+    ...(value === undefined ? {} : { value: Math.round(value * 10) / 10 }),
+  })
+  const extreme = (rows, field, pick) => {
+    const have = rows.filter((v) => v[field] != null)
+    if (!have.length) return null
+    const best = have.reduce((a, b) => (pick(b[field], a[field]) ? b : a))
+    return ref(best, best[field])
+  }
+
+  // Before journey mode the bot jumped somewhere random every hour (recorded
+  // as flights); count those hops as teleports. Journey mode starts at the
+  // stop before the first walk.
+  const firstWalk = visits.findIndex((v) => v.leg === 'walk')
+  const journeyStart = firstWalk > 0 ? firstWalk - 1 : visits.length
+  const legs = {
+    teleport: { count: 0, mi: 0 },
+    walk: { count: 0, mi: 0 },
+    flight: { count: 0, mi: 0 },
+    landmark: { count: 0, mi: 0 },
+    antipode: { count: 0, mi: 0 },
+  }
+  let longestFlight = null
+  let longestWalk = null
+  let streak = 0
+  let bestStreak = null
+  for (let i = 1; i < visits.length; i++) {
+    const a = visits[i - 1]
+    const b = visits[i]
+    const mi = haversineMi(a.lat, a.lon, b.lat, b.lon)
+    const leg = i <= journeyStart ? 'teleport' : legs[b.leg] ? b.leg : 'flight'
+    legs[leg].count++
+    legs[leg].mi += mi
+    const hop = { mi: Math.round(mi), from: ref(a), to: ref(b) }
+    if (leg !== 'walk' && leg !== 'teleport' && (!longestFlight || mi > longestFlight.mi)) longestFlight = hop
+    if (leg === 'walk' && (!longestWalk || mi > longestWalk.mi)) longestWalk = hop
+    // Longest run of consecutive overland stops.
+    streak = leg === 'walk' ? streak + 1 : 0
+    if (streak && (!bestStreak || streak > bestStreak.stops)) {
+      bestStreak = { stops: streak, from: ref(visits[i - streak]), to: ref(b) }
+    }
+  }
+  const totalMi = Object.values(legs).reduce((sum, l) => sum + l.mi, 0)
+  for (const l of Object.values(legs)) l.mi = Math.round(l.mi)
+
+  const count = (key) => {
+    const m = new Map()
+    for (const v of visits) {
+      const k = key(v)
+      if (k) m.set(k, (m.get(k) || 0) + 1)
+    }
+    return m
+  }
+  const continents = [...count((v) => v.continent)]
+    .map(([name, stops]) => ({ name, stops }))
+    .sort((a, b) => b.stops - a.stops)
+  const countryStops = [...count((v) => v.country_code || v.country)]
+    .map(([cc, stops]) => ({ cc, name: nameForCode(cc) || cc, stops }))
+    .sort((a, b) => b.stops - a.stops)
+
+  const withWeather = visits.filter((v) => v.temp_f != null)
+  const first = visits[0]
+  const last = visits[visits.length - 1]
+  return {
+    generatedAt,
+    stops: visits.length,
+    days: Math.max(1, Math.round((last.timestamp - first.timestamp) / 86400000)),
+    since: ref(first),
+    totalMi: Math.round(totalMi),
+    legs,
+    journeySince: journeyStart < visits.length ? ref(visits[journeyStart]) : null,
+    longestFlight,
+    longestWalk,
+    longestOverland: bestStreak,
+    records: {
+      northernmost: extreme(visits, 'lat', (a, b) => a > b),
+      southernmost: extreme(visits, 'lat', (a, b) => a < b),
+      easternmost: extreme(visits, 'lon', (a, b) => a > b),
+      westernmost: extreme(visits, 'lon', (a, b) => a < b),
+      hottest: extreme(visits, 'temp_f', (a, b) => a > b),
+      coldest: extreme(visits, 'temp_f', (a, b) => a < b),
+      highest: extreme(visits, 'elevation_ft', (a, b) => a > b),
+      lowest: extreme(visits, 'elevation_ft', (a, b) => a < b),
+    },
+    // Weather and elevation are recorded from this stop on.
+    weatherSince: withWeather.length ? ref(withWeather[0]) : null,
+    continents,
+    topCountries: countryStops.slice(0, 12),
+    landmarks: visits.filter((v) => v.landmark).map((v) => ({ ...ref(v), landmark: v.landmark })),
+  }
+}
+
 // --- Main ----------------------------------------------------------------------------
 
 const main = async () => {
@@ -222,16 +324,20 @@ const main = async () => {
 
   fs.mkdirSync(path.join(OUT, 'stops'), { recursive: true })
 
-  // journey.json: [n, lat, lon, name, countryCode, legCode, unixSeconds]
+  // journey.json: [n, lat, lon, name, countryKey, legCode, unixSeconds]
+  // countryKey is the ISO code, or the country's name where it has none
+  // (Somaliland, N. Cyprus), the same key as countries.json.
   const round4 = (x) => Math.round(x * 1e4) / 1e4
   const journey = {
     generatedAt: new Date().toISOString(),
+    // Archived media: <mediaBase>/media/<n>/satellite-400.webp etc.
+    mediaBase: MEDIA_BASE,
     stops: visits.map((v) => [
       v.n,
       round4(v.lat),
       round4(v.lon),
       v.location_name,
-      v.country_code || null,
+      v.country_code || v.country || null,
       LEG_CODES[v.leg] || 'f',
       Math.round(v.timestamp / 1000),
     ]),
@@ -303,7 +409,19 @@ const main = async () => {
     fs.writeFileSync(path.join(OUT, 'stops', `${v.n}.json`), JSON.stringify(stop))
   }
 
+  // videos.json: every video reply, newest first, for the gallery.
+  const videos = []
+  for (const v of visits) {
+    const post = v.uri ? cache[v.uri] : null
+    for (const video of stopMedia(v, post).videos) {
+      videos.push({ n: v.n, name: v.location_name, cc: v.country_code || v.country || null, ...video })
+    }
+  }
+  videos.sort((a, b) => b.n - a.n || (a.t || 0) - (b.t || 0))
+
   fs.writeFileSync(path.join(OUT, 'journey.json'), JSON.stringify(journey))
+  fs.writeFileSync(path.join(OUT, 'stats.json'), JSON.stringify(buildStats(visits, journey.generatedAt)))
+  fs.writeFileSync(path.join(OUT, 'videos.json'), JSON.stringify({ generatedAt: journey.generatedAt, videos }))
   fs.writeFileSync(path.join(OUT, 'countries.json'), JSON.stringify(passport))
   fs.writeFileSync(path.join(OUT, 'world.geojson'), JSON.stringify(worldGeoJSON()))
 
