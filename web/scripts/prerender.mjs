@@ -27,14 +27,18 @@ const flag = (cc) =>
 const date = (t) => new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 const LEGS = { s: 'start', w: 'walk', f: 'flight', l: 'landmark', a: 'antipode' }
 
-const loadJourney = async () => {
+const loadData = async (file) => {
   if (DATA_URL) {
-    const res = await fetch(`${DATA_URL}/journey.json`)
-    if (!res.ok) throw new Error(`journey.json: HTTP ${res.status}`)
+    const res = await fetch(`${DATA_URL}/${file}`)
+    if (!res.ok) throw new Error(`${file}: HTTP ${res.status}`)
     return res.json()
   }
-  return JSON.parse(await fs.readFile(path.join(WEB, 'public', 'data', 'journey.json'), 'utf8'))
+  return JSON.parse(await fs.readFile(path.join(WEB, 'public', 'data', file), 'utf8'))
 }
+
+// Same as countrySlug() in src/lib/data.js.
+const countrySlug = (cc) =>
+  /^[A-Z]{2}$/.test(cc) ? cc.toLowerCase() : cc.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 const meta = ({ title, description, url, image, imageSize = [1200, 630], type = 'website' }) =>
   [
@@ -59,7 +63,8 @@ const render = (template, page) =>
 const main = async () => {
   const template = await fs.readFile(path.join(DIST, 'index.html'), 'utf8')
   if (!template.includes('PAGE-META:START')) throw new Error('index.html is missing the PAGE-META block')
-  const journey = await loadJourney()
+  const journey = await loadData('journey.json')
+  const passport = await loadData('countries.json')
   const stops = journey.stops.map(([n, lat, lon, name, cc, leg, t]) => ({ n, lat, lon, name, cc, leg: LEGS[leg], t }))
   const { totals } = journey
   const current = stops.at(-1)
@@ -90,6 +95,51 @@ const main = async () => {
     image: ogImage,
   })
 
+  pages.push({
+    file: 'gallery.html',
+    url: `${SITE}/gallery`,
+    title: 'Gallery · RandomMap',
+    description: `Satellite views of all ${num(totals.stops)} stops the RandomMap bot has made, plus every zoom-in and then-and-now video.`,
+    image: ogImage,
+  })
+  pages.push({
+    file: 'stats.html',
+    url: `${SITE}/stats`,
+    title: 'Stats · RandomMap',
+    description: 'The RandomMap journey in numbers: distance traveled, the longest flight, the hottest, coldest, highest and northernmost stops, and where the bot spends its time.',
+    image: ogImage,
+  })
+
+  // Country pages: every visited country, and the ones not reached yet.
+  const byCountry = new Map()
+  for (const s of stops) if (s.cc) (byCountry.get(s.cc) || byCountry.set(s.cc, []).get(s.cc)).push(s)
+  for (const c of passport.countries) {
+    const list = byCountry.get(c.cc) || []
+    const latest = list.at(-1)
+    pages.push({
+      file: `country/${countrySlug(c.cc)}.html`,
+      url: `${SITE}/country/${countrySlug(c.cc)}`,
+      title: `${c.name}${flag(c.cc) ? ` ${flag(c.cc)}` : ''} · RandomMap`,
+      description: `${num(c.visits)} stop${c.visits === 1 ? '' : 's'} in ${c.name} on RandomMap's journey around the Earth, first reached ${date(c.first.t)}. Satellite views of every one.`,
+      image: latest ? `${MEDIA}/media/${latest.n}/satellite.webp` : ogImage,
+      imageSize: latest ? [1280, 1280] : undefined,
+      noscript:
+        `<p><strong>${esc(c.name)}</strong> (${esc(c.continent)}): ${num(c.visits)} stops. Latest:</p><ul>` +
+        list.slice(-20).reverse().map((s) => `<li><a href="/stop/${s.n}">#${num(s.n)}, ${esc(s.name)}</a></li>`).join('') +
+        '</ul>',
+      lastmod: latest ? new Date(latest.t * 1000).toISOString().slice(0, 10) : undefined,
+    })
+  }
+  for (const c of passport.unvisited) {
+    pages.push({
+      file: `country/${countrySlug(c.cc)}.html`,
+      url: `${SITE}/country/${countrySlug(c.cc)}`,
+      title: `${c.name} · RandomMap`,
+      description: `The RandomMap bot hasn't reached ${c.name} yet. Follow the journey around the Earth, one stop an hour.`,
+      image: ogImage,
+    })
+  }
+
   for (const [i, s] of stops.entries()) {
     const prev = stops[i - 1]
     const next = stops[i + 1]
@@ -111,6 +161,7 @@ const main = async () => {
   }
 
   await fs.mkdir(path.join(DIST, 'stop'), { recursive: true })
+  await fs.mkdir(path.join(DIST, 'country'), { recursive: true })
   await Promise.all(pages.map((p) => fs.writeFile(path.join(DIST, p.file), render(template, p))))
 
   const today = new Date().toISOString().slice(0, 10)

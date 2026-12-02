@@ -47,3 +47,16 @@ export const refreshJourney = async () => {
 export const loadStop = (n) => getJSON(`stops/${n}.json`)
 export const loadPassport = () => getJSON('countries.json')
 export const loadWorld = () => getJSON('world.geojson')
+export const loadStats = () => getJSON('stats.json')
+export const loadVideos = () => getJSON('videos.json')
+
+/** Archived satellite thumbnail (400px) for stop `n`. */
+export const thumbUrl = (journey, n) => `${journey.mediaBase || ''}/media/${n}/satellite-400.webp`
+
+/**
+ * Country keys (journey `cc`, countries.json `cc`) are ISO codes, or a name
+ * for the few places without one. URLs use the lowercased code or a slug.
+ */
+export const countrySlug = (cc) =>
+  /^[A-Z]{2}$/.test(cc) ? cc.toLowerCase() : cc.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+export const countryPath = (cc) => `/country/${countrySlug(cc)}`

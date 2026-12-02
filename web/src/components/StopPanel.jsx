@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
-import { loadStop } from '../lib/data.js'
-import { dateTimeLabel, flag, LEG_EMOJI, num, RECENT_DOTS, timeAgo } from '../lib/format.js'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { countryPath, loadStop } from '../lib/data.js'
+import { dateLabel, dateTimeLabel, distanceLabel, flag, LEG_EMOJI, milesBetween, num, RECENT_DOTS, timeAgo } from '../lib/format.js'
 import { Link } from '../lib/router.jsx'
 import { useNow } from '../lib/schedule.js'
 
@@ -77,6 +77,7 @@ function SectionTitle({ children }) {
 
 function ImageViewer({ images }) {
   const [active, setActive] = useState(0)
+  const touch = useRef(null)
   useEffect(() => setActive(0), [images])
   if (!images?.length) {
     return (
@@ -86,15 +87,43 @@ function ImageViewer({ images }) {
     )
   }
   const img = images[Math.min(active, images.length - 1)]
+  // Swipe left/right on the main image to change images (phones).
+  const onTouchStart = (e) => {
+    const t = e.touches[0]
+    touch.current = { x: t.clientX, y: t.clientY }
+  }
+  const onTouchEnd = (e) => {
+    const start = touch.current
+    touch.current = null
+    if (!start || images.length < 2) return
+    const t = e.changedTouches[0]
+    const dx = t.clientX - start.x
+    if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(t.clientY - start.y) * 1.5) return
+    setActive((a) => (a + (dx < 0 ? 1 : -1) + images.length) % images.length)
+  }
   return (
     <div>
-      <a href={img.full} target="_blank" rel="noreferrer" className="block">
+      <a
+        href={img.full}
+        target="_blank"
+        rel="noreferrer"
+        className="relative block"
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+      >
         <img
           key={img.full}
           src={img.full}
           alt={img.alt || ''}
           className="aspect-square w-full rounded-xl object-cover bg-slate-200 dark:bg-gh-subtle border border-slate-200 dark:border-gh-border"
         />
+        {images.length > 1 && (
+          <span className="absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1.5 sm:hidden" aria-hidden="true">
+            {images.map((im, i) => (
+              <span key={im.thumb} className={`h-1.5 w-1.5 rounded-full ${i === active ? 'bg-white' : 'bg-white/50'}`} />
+            ))}
+          </span>
+        )}
       </a>
       {images.length > 1 && (
         <div className="mt-2 grid grid-cols-4 gap-2">
@@ -187,6 +216,81 @@ function RecentJourney({ stops, currentN }) {
   )
 }
 
+const NEARBY_MI = 150
+// Stops this close in the journey are the same walk, not a return visit.
+const SAME_WALK = 6
+
+/** Other times the bot passed close to this stop. */
+function BeenHereBefore({ stop, stops, currentN }) {
+  const nearby = useMemo(() => {
+    const out = []
+    for (const s of stops) {
+      if (Math.abs(s.n - stop.n) <= SAME_WALK) continue
+      const mi = milesBetween(stop, s)
+      if (mi <= NEARBY_MI) out.push({ ...s, mi })
+    }
+    return out.sort((a, b) => a.mi - b.mi).slice(0, 5)
+  }, [stop, stops])
+  if (!nearby.length) return null
+  return (
+    <section>
+      <SectionTitle>
+        <span aria-hidden="true">🔁</span> Been near here before
+      </SectionTitle>
+      <ol className="space-y-1">
+        {nearby.map((s) => (
+          <li key={s.n}>
+            <Link
+              to={s.n === currentN ? '/' : `/stop/${s.n}`}
+              className="flex items-center gap-2 rounded-lg px-2 py-1.5 -mx-2 hover:bg-slate-100 dark:hover:bg-gh-subtle transition-colors"
+            >
+              <span className="shrink-0 text-xs font-semibold tabular-nums text-slate-500 dark:text-gh-muted">#{num(s.n)}</span>
+              <span className="min-w-0 flex-1 truncate text-sm">
+                {s.name} <span aria-hidden="true">{flag(s.cc)}</span>
+              </span>
+              <span className="shrink-0 text-xs text-slate-500 dark:text-gh-muted">
+                {distanceLabel(s.mi)} · {dateLabel(s.t)}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
+/** Share this stop: the phone's share sheet, or copy the link. */
+function ShareButton({ n, title }) {
+  const [copied, setCopied] = useState(false)
+  const share = async () => {
+    const url = `${location.origin}/stop/${n}`
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: `${title} · RandomMap`, url })
+      } catch {
+        // Cancelled.
+      }
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1800)
+    } catch {
+      prompt('Copy this link:', url)
+    }
+  }
+  return (
+    <button
+      type="button"
+      onClick={share}
+      className="text-xs font-medium text-slate-500 dark:text-gh-muted hover:text-route transition-colors"
+    >
+      <span aria-hidden="true">🔗</span> {copied ? 'Link copied' : 'Share'}
+    </button>
+  )
+}
+
 /** Details for one stop. `isCurrent` = the bot's latest stop. */
 export default function StopPanel({ n, isCurrent, journey }) {
   const [stop, setStop] = useState(null)
@@ -243,14 +347,17 @@ export default function StopPanel({ n, isCurrent, journey }) {
         <h2 className="mt-1.5 text-xl font-bold tracking-tight leading-snug text-slate-900 dark:text-slate-100">
           {title}
         </h2>
-        <a
-          href={`https://www.google.com/maps?q=${stop.lat},${stop.lon}`}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-1 inline-block font-mono text-xs text-slate-500 dark:text-gh-muted hover:text-route"
-        >
-          {coords} ↗
-        </a>
+        <div className="mt-1 flex items-center justify-between gap-3">
+          <a
+            href={`https://www.google.com/maps?q=${stop.lat},${stop.lon}`}
+            target="_blank"
+            rel="noreferrer"
+            className="font-mono text-xs text-slate-500 dark:text-gh-muted hover:text-route"
+          >
+            {coords} ↗
+          </a>
+          <ShareButton n={stop.n} title={title} />
+        </div>
       </header>
 
       <ImageViewer images={stop.images} />
@@ -287,6 +394,15 @@ export default function StopPanel({ n, isCurrent, journey }) {
       )}
       {flavor && <p className="text-lg tracking-widest" aria-hidden="true">{flavor}</p>}
 
+      {(stop.countryCode || stop.country) && (
+        <Link
+          to={countryPath(stop.countryCode || stop.country)}
+          className="block text-sm font-medium text-sky-700 dark:text-sky-400 hover:underline"
+        >
+          <span aria-hidden="true">{flag(stop.countryCode) || '🛂'}</span> Every stop in {stop.country} →
+        </Link>
+      )}
+
       <nav className="flex items-center gap-2">
         {stop.prev && (
           <Link
@@ -317,6 +433,7 @@ export default function StopPanel({ n, isCurrent, journey }) {
       </nav>
 
       {isCurrent && journey && <RecentJourney stops={journey.stops} currentN={stop.n} />}
+      {journey && <BeenHereBefore stop={stop} stops={journey.stops} currentN={journey.stops.at(-1).n} />}
     </div>
   )
 }

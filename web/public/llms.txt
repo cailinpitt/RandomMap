@@ -5,21 +5,26 @@
 The bot travels a continuous route: most hours it moves 50–280 miles on from its last stop, roughly keeping its heading; about one stop in eight it flies somewhere new; rarely it visits a landmark or the antipode of the last stop. Stops are on land, weighted by area. Each post has satellite, labeled and locator imagery, sometimes a street-level photo, the nearest town ("Somewhere 12 mi NW of Kovel, Ukraine"), local time, weather, elevation and a nearby Wikipedia article. Some posts get video replies: a zoom-in from orbit, or a "then and now" fade when the place visibly changed over the years. All measurements are imperial. Stop numbers (`n`) count every post since the bot began, oldest = 1.
 
 ## Data
-- [Journey (JSON)](https://data.randommap.fyi/data/journey.json): every stop, compact: `stops[]` rows of `[n, lat, lon, name, country, leg, unixSeconds]`, plus `totals`.
+- [Journey (JSON)](https://data.randommap.fyi/data/journey.json): every stop, compact: `stops[]` rows of `[n, lat, lon, name, country, leg, unixSeconds]`, plus `totals` and `mediaBase`.
 - [Stop detail (JSON)](https://data.randommap.fyi/data/stops/7085.json): one file per stop at `/data/stops/<n>.json`: post text and links, images, videos, weather, previous/next stop.
 - [Passport (JSON)](https://data.randommap.fyi/data/countries.json): visits and first visit per country, plus countries not yet visited.
+- [Stats (JSON)](https://data.randommap.fyi/data/stats.json): distance traveled, legs by type, longest flight and walk, records (northernmost, hottest, highest…), stops per continent and top countries.
+- [Videos (JSON)](https://data.randommap.fyi/data/videos.json): every zoom-in and then-and-now video reply, newest first.
 - [Country shapes (GeoJSON)](https://data.randommap.fyi/data/world.geojson): simplified outlines, keyed like the passport.
 - Media: `https://data.randommap.fyi/media/<n>/<kind>.webp` (and `-400.webp` thumbnails, `.mp4` videos); originals as posted under `/originals/<n>/`.
 - [API catalog](https://randommap.fyi/.well-known/api-catalog): machine-readable index of these endpoints (RFC 9264 linkset).
 
 ## Pages
-- [Journey](https://randommap.fyi/): the current stop on a map with the recent route.
+- [Journey](https://randommap.fyi/): the current stop on a map with the recent route, a countdown to the next stop, and a replay of the journey.
 - Stop pages: `https://randommap.fyi/stop/<n>` (e.g. [/stop/7085](https://randommap.fyi/stop/7085)).
 - [Passport](https://randommap.fyi/passport): countries visited and not yet visited.
+- Country pages: `https://randommap.fyi/country/<code>` (lowercase ISO code, or a name slug for places without one, e.g. [/country/br](https://randommap.fyi/country/br), /country/somaliland): every stop in that country.
+- [Gallery](https://randommap.fyi/gallery): satellite thumbnails of every stop; [videos](https://randommap.fyi/gallery#videos) and the [then-and-now collection](https://randommap.fyi/gallery#then-and-now).
+- [Stats](https://randommap.fyi/stats): the journey in numbers and records.
 - [About](https://randommap.fyi/about): what the bot does and where the data comes from.
 
 ## Notes
 - Full field reference: [/llms-full.txt](https://randommap.fyi/llms-full.txt)
-- Data updates a few minutes after each hourly post (around :52 past the hour, US Central).
+- The bot posts at :45 past every hour; data updates around :52.
 - Source code: https://github.com/cailinpitt/RandomMap
 - Please cache responses, don't poll more than every few minutes, and credit the project if you build something public. Imagery credits: Google Maps; Esri World Imagery Wayback (Esri, Vantor, Earthstar Geographics).

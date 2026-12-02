@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { distanceLabel, milesBetween } from '../lib/format.js'
 import { navigate } from '../lib/router.jsx'
 import { useMediaQuery } from '../lib/theme.js'
 import JourneyMap from './JourneyMap.jsx'
 import NextStop from './NextStop.jsx'
+import ReplayControl, { useReplay } from './Replay.jsx'
 import StopPanel from './StopPanel.jsx'
 
 const PANEL_W = 440
@@ -52,6 +53,12 @@ function useNearMe(stops) {
 /** The map plus its floating controls (near-me button and its note). */
 function MapArea({ journey, selected, padding, near, cooperative, toastLeft, pillRight = 10 }) {
   const current = journey.stops.at(-1)
+  const replay = useReplay()
+  const surprise = () => {
+    const pool = journey.stops.filter((s) => s.n !== selected.n)
+    const pick = pool[Math.floor(Math.random() * pool.length)]
+    navigate(pick.n === current.n ? '/' : `/stop/${pick.n}`)
+  }
   return (
     <>
       <JourneyMap
@@ -60,6 +67,7 @@ function MapArea({ journey, selected, padding, near, cooperative, toastLeft, pil
         padding={padding}
         nearMe={near.nearMe}
         cooperative={cooperative}
+        replay={replay.replay}
         onSelect={(sn) => navigate(sn === current.n ? '/' : `/stop/${sn}`)}
       />
       <NextStop latestT={current.t} className="absolute top-[10px] z-10" style={{ right: pillRight }} />
@@ -72,6 +80,16 @@ function MapArea({ journey, selected, padding, near, cooperative, toastLeft, pil
       >
         <span aria-hidden="true">📍</span> {near.status === 'locating' ? 'Locating…' : 'Near me'}
       </button>
+      <button
+        type="button"
+        onClick={surprise}
+        className="absolute left-[10px] top-[124px] z-10 rounded-lg border border-slate-200 dark:border-gh-border bg-white dark:bg-gh-surface px-2.5 py-1.5 text-sm font-medium shadow-sm hover:bg-slate-50 dark:hover:bg-gh-subtle transition-colors"
+        title="Jump to a random stop from the whole journey"
+      >
+        <span aria-hidden="true">🎲</span> Surprise me
+      </button>
+      {/* Leave room on the right for the map's attribution button. */}
+      <ReplayControl stops={journey.stops} state={replay} style={{ maxWidth: `calc(100% - ${pillRight + 50}px)`, width: replay.replay ? 360 : undefined }} />
 
       {(near.status === 'found' || near.status === 'error') && (
         <div
@@ -117,6 +135,23 @@ export default function MapLayout({ journey, n }) {
   const panel = <StopPanel n={selected.n} isCurrent={isCurrent} journey={journey} />
 
   const padding = useMemo(() => (desktop ? DESKTOP_PADDING : PHONE_PADDING), [desktop])
+
+  // ← / → step through the journey.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
+      if (e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return
+      const step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0
+      if (!step) return
+      const idx = journey.stops.findIndex((s) => s.n === selected.n)
+      const to = journey.stops[idx + step]
+      if (!to) return
+      e.preventDefault()
+      navigate(to.n === current.n ? '/' : `/stop/${to.n}`)
+    }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [journey, selected.n, current.n])
 
   if (desktop) {
     return (

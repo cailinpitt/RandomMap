@@ -1,10 +1,10 @@
 import maplibregl from '../lib/maplibre.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { loadPassport, loadWorld } from '../lib/data.js'
+import { countryPath, loadPassport, loadWorld } from '../lib/data.js'
 import { dateLabel, flag, num } from '../lib/format.js'
-import { Link } from '../lib/router.jsx'
+import { Link, navigate } from '../lib/router.jsx'
 import { useDark } from '../lib/theme.js'
-import { MAP_STYLES } from './JourneyMap.jsx'
+import { MAP_FILL, MAP_STYLES } from './JourneyMap.jsx'
 
 // Stamp "ink" per continent.
 const INK = {
@@ -87,16 +87,14 @@ function PassportMap({ visits }) {
       map.getCanvas().style.cursor = ''
       popup.remove()
     })
-    map.on('click', 'world-fill', (e) => {
-      document.getElementById(`stamp-${e.features[0].properties.cc}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    })
+    map.on('click', 'world-fill', (e) => navigate(countryPath(e.features[0].properties.cc)))
     return () => map.remove()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visits, dark])
 
   return (
     <div className="relative h-64 sm:h-80 lg:h-[26rem] overflow-hidden rounded-xl border border-slate-200 dark:border-gh-border">
-      <div ref={container} className="absolute inset-0" />
+      <div ref={container} style={MAP_FILL} />
     </div>
   )
 }
@@ -105,7 +103,7 @@ function Stamp({ c }) {
   return (
     <Link
       id={`stamp-${c.cc}`}
-      to={`/stop/${c.first.n}`}
+      to={countryPath(c.cc)}
       className={`group block rounded-xl border-2 border-dashed bg-white/80 dark:bg-gh-surface/80 p-3 transition-transform hover:-translate-y-0.5 hover:rotate-0 ${
         INK[c.continent] || INK.Antarctica
       }`}
@@ -122,7 +120,7 @@ function Stamp({ c }) {
         {num(c.visits)} stop{c.visits === 1 ? '' : 's'}
       </div>
       <div className="mt-2 border-t border-current/30 pt-1.5 text-[11px] text-slate-600 dark:text-slate-400">
-        First visit {dateLabel(c.first.t)} · <span className="underline decoration-dotted group-hover:text-route">#{num(c.first.n)}</span>
+        First visit {dateLabel(c.first.t)} · #{num(c.first.n)}
       </div>
     </Link>
   )
@@ -131,8 +129,9 @@ function Stamp({ c }) {
 /** A blank stamp: a country the bot hasn't reached yet. */
 function EmptyStamp({ c }) {
   return (
-    <div
-      className="rounded-xl border-2 border-dashed border-slate-300 dark:border-gh-border p-3 text-slate-400 dark:text-gh-muted"
+    <Link
+      to={countryPath(c.cc)}
+      className="block rounded-xl border-2 border-dashed border-slate-300 dark:border-gh-border p-3 text-slate-400 dark:text-gh-muted hover:border-slate-400"
       style={{ transform: `rotate(${tilt(c.cc) / 2}deg)` }}
     >
       <div className="flex items-start justify-between gap-2">
@@ -143,7 +142,7 @@ function EmptyStamp({ c }) {
       </div>
       <div className="mt-2 font-bold uppercase tracking-wide leading-tight">{c.name}</div>
       <div className="mt-1 text-xs">Not yet visited</div>
-    </div>
+    </Link>
   )
 }
 

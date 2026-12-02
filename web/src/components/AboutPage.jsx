@@ -90,13 +90,26 @@ export default function AboutPage() {
       <Section emoji="🧳" title="On this site">
         <ul className="space-y-1.5">
           <Li emoji="📍">
-            <Link to="/" className={A}>Journey</Link>: the current stop and the recent route. Tap any dot on the map to open
-            that stop, or use <strong>Near me</strong> to find the closest stop to you (your location never leaves your
-            device).
+            <Link to="/" className={A}>Journey</Link>: the current stop, the recent route, and a countdown to the next
+            one. Tap any dot to open that stop, use <strong>Near me</strong> to find the closest stop to you (your
+            location never leaves your device), <strong>Surprise me</strong> for a random one, or{' '}
+            <strong>Replay</strong> to watch the journey play back.
           </Li>
-          <Li emoji="🗂️">Every stop has its own page, with all of its images and videos, at <code>/stop/&lt;number&gt;</code>.</Li>
+          <Li emoji="🗂️">
+            Every stop has its own page at <code>/stop/&lt;number&gt;</code>, with all of its images and videos and
+            the other times the bot passed nearby. On a keyboard, ← and → step through the journey.
+          </Li>
+          <Li emoji="🖼️">
+            <Link to="/gallery" className={A}>Gallery</Link>: every stop from above, filtered by continent or country,
+            plus every zoom-in and <Link to="/gallery#then-and-now" className={A}>then-and-now</Link> video.
+          </Li>
           <Li emoji="🛂">
-            <Link to="/passport" className={A}>Passport</Link>: every country visited, when it was first reached, and the ones still to go.
+            <Link to="/passport" className={A}>Passport</Link>: every country visited, when it was first reached, and
+            the ones still to go. Each country has a page with all of its stops.
+          </Li>
+          <Li emoji="📊">
+            <Link to="/stats" className={A}>Stats</Link>: distance traveled, records like the hottest and northernmost
+            stops, and where the bot spends its time.
           </Li>
         </ul>
       </Section>
@@ -105,7 +118,7 @@ export default function AboutPage() {
         <p>
           Everything the site shows is published as JSON with no key needed, under{' '}
           <Ext href="https://data.randommap.fyi/data/journey.json">data.randommap.fyi</Ext>: the full journey, one file per
-          stop, and the passport. It updates a few minutes after each post. See{' '}
+          stop, the passport, stats and videos. It updates a few minutes after each post. See{' '}
           <Ext href="/llms.txt">llms.txt</Ext> for a guide and <Ext href="/llms-full.txt">llms-full.txt</Ext> for the
           formats. If you build something with it, a credit is appreciated.
         </p>

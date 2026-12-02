@@ -2,6 +2,11 @@ import maplibregl from '../lib/maplibre.js'
 import { useEffect, useRef } from 'react'
 import { useDark } from '../lib/theme.js'
 
+// Inline, because MapLibre's stylesheet (loaded with the map chunk, after the
+// site's) sets .maplibregl-map { position: relative }, which would beat a
+// Tailwind `absolute inset-0` class and collapse the map to zero height.
+export const MAP_FILL = { position: 'absolute', inset: 0 }
+
 export const MAP_STYLES = {
   light: 'https://tiles.openfreemap.org/styles/positron',
   dark: 'https://tiles.openfreemap.org/styles/dark',
@@ -132,6 +137,92 @@ const addLayers = (map, stops, dark) => {
   })
 }
 
+// --- Replay ---------------------------------------------------------------------
+// The replayed stops as points and legs, each tagged with its index `i`, so a
+// frame only has to update a filter (show i <= current) and the trail fade.
+
+const BASE_LAYERS = ['stops', 'route-flight', 'route-walk', 'recent', 'nearme']
+const REPLAY_LAYERS = ['replay-flight', 'replay-walk', 'replay-points']
+// Trail length, in legs, before a leg fades out.
+const TRAIL = 40
+
+const replayData = (stops) => {
+  const lines = []
+  const points = []
+  const arcSteps = stops.length > 500 ? 16 : 48
+  stops.forEach((s, i) => {
+    points.push({ type: 'Feature', properties: { i }, geometry: { type: 'Point', coordinates: [s.lon, s.lat] } })
+    if (i === 0) return
+    const walk = s.leg === 'walk'
+    lines.push({
+      type: 'Feature',
+      properties: { i, walk },
+      geometry: { type: 'LineString', coordinates: greatCircle(stops[i - 1], s, walk ? 4 : arcSteps) },
+    })
+  })
+  return {
+    lines: { type: 'FeatureCollection', features: lines },
+    points: { type: 'FeatureCollection', features: points },
+  }
+}
+
+const fade = (cur, from, to) => ['interpolate', ['linear'], ['-', cur, ['get', 'i']], 0, from, TRAIL, to]
+
+const addReplayLayers = (map, data, dark) => {
+  if (map.getSource('replay-lines')) return
+  map.addSource('replay-lines', { type: 'geojson', data: data.lines })
+  map.addSource('replay-points', { type: 'geojson', data: data.points })
+  map.addLayer({
+    id: 'replay-points',
+    type: 'circle',
+    source: 'replay-points',
+    paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 2, 5, 3.5, 9, 6],
+      'circle-color': dark ? '#2dd4bf' : '#0f766e',
+      'circle-opacity': 0.85,
+      'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 1, 0, 4, 0.75],
+      'circle-stroke-color': dark ? '#0d1117' : '#ffffff',
+    },
+  })
+  map.addLayer(
+    {
+      id: 'replay-flight',
+      type: 'line',
+      source: 'replay-lines',
+      filter: ['!', ['get', 'walk']],
+      layout: { 'line-cap': 'round' },
+      paint: { 'line-color': '#d9480f', 'line-width': 1.5, 'line-dasharray': [2, 3] },
+    },
+    'replay-points'
+  )
+  map.addLayer(
+    {
+      id: 'replay-walk',
+      type: 'line',
+      source: 'replay-lines',
+      filter: ['get', 'walk'],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#d9480f', 'line-width': 3 },
+    },
+    'replay-points'
+  )
+}
+
+/** Show stops 0..cur of the replay. */
+const showReplayUpTo = (map, cur) => {
+  if (!map.getLayer('replay-points')) return
+  const upTo = ['<=', ['get', 'i'], cur]
+  map.setFilter('replay-points', upTo)
+  map.setFilter('replay-flight', ['all', ['!', ['get', 'walk']], upTo])
+  map.setFilter('replay-walk', ['all', ['get', 'walk'], upTo])
+  map.setPaintProperty('replay-flight', 'line-opacity', fade(cur, 0.85, 0))
+  map.setPaintProperty('replay-walk', 'line-opacity', fade(cur, 0.95, 0.15))
+}
+
+const setVisible = (map, layers, visible) => {
+  for (const id of layers) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none')
+}
+
 /** "You are here" dot for the near-me feature. */
 const youEl = () => {
   const el = document.createElement('div')
@@ -164,7 +255,7 @@ const pulseEl = () => {
  * The journey map. `stops` is the whole journey (oldest first), `selected`
  * the stop to center on, `padding` keeps it clear of the panel/sheet.
  */
-export default function JourneyMap({ stops, selected, onSelect, padding, nearMe, cooperative }) {
+export default function JourneyMap({ stops, selected, onSelect, padding, nearMe, cooperative, replay }) {
   const container = useRef(null)
   const mapRef = useRef(null)
   const markerRef = useRef(null)
@@ -174,6 +265,11 @@ export default function JourneyMap({ stops, selected, onSelect, padding, nearMe,
   const dark = useDark()
   const onSelectRef = useRef(onSelect)
   onSelectRef.current = onSelect
+  // { stops, data, i } while a replay is running.
+  const replayRef = useRef(null)
+  const headRef = useRef(null)
+  const darkRef = useRef(dark)
+  darkRef.current = dark
 
   // Create the map once.
   useEffect(() => {
@@ -192,6 +288,11 @@ export default function JourneyMap({ stops, selected, onSelect, padding, nearMe,
     map.touchZoomRotate.disableRotation()
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left')
     mapRef.current = map
+    // The compact attribution starts expanded; collapse it to its ⓘ button so
+    // it doesn't sit under the Replay control (one tap shows it again).
+    map.once('load', () =>
+      container.current?.querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show')
+    )
 
     for (const layer of ['stops', 'recent']) {
       map.on('click', layer, (e) => onSelectRef.current?.(e.features[0].properties.n))
@@ -220,6 +321,12 @@ export default function JourneyMap({ stops, selected, onSelect, padding, nearMe,
           },
           'recent'
         )
+      }
+      const r = replayRef.current
+      if (r) {
+        setVisible(map, BASE_LAYERS, false)
+        addReplayLayers(map, r.data, darkRef.current)
+        showReplayUpTo(map, r.i)
       }
     }
     if (map.isStyleLoaded()) add()
@@ -250,11 +357,67 @@ export default function JourneyMap({ stops, selected, onSelect, padding, nearMe,
     map.getSource('nearme')?.setData(nearMeLine(nearMe, stops))
   }, [nearMe, stops])
 
-  // Follow the selected stop.
-  const first = useRef(true)
+  // Replay: start (new list of stops) and stop.
+  const replayStops = replay?.stops
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !selected) return
+    if (!map || !replayStops) return
+    const r = { stops: replayStops, data: replayData(replayStops), i: 0 }
+    replayRef.current = r
+    const setup = () => {
+      setVisible(map, BASE_LAYERS, false)
+      addReplayLayers(map, r.data, darkRef.current)
+      showReplayUpTo(map, r.i)
+    }
+    if (map.isStyleLoaded()) setup()
+    else map.once('style.load', setup)
+    markerRef.current?.remove()
+    if (!headRef.current) headRef.current = new maplibregl.Marker({ element: pulseEl() })
+    headRef.current.setLngLat([replayStops[0].lon, replayStops[0].lat]).addTo(map)
+
+    // Frame the whole replay; a spread over half the globe shows the world.
+    const lons = replayStops.map((s) => s.lon)
+    const lats = replayStops.map((s) => s.lat)
+    if (Math.max(...lons) - Math.min(...lons) > 180) {
+      map.jumpTo({ center: [10, 15], zoom: map.getContainer().clientWidth < 700 ? 0.3 : 1.2, padding })
+    } else {
+      map.fitBounds(
+        [
+          [Math.min(...lons), Math.min(...lats)],
+          [Math.max(...lons), Math.max(...lats)],
+        ],
+        { padding: { top: 70, bottom: 90, left: 60, right: 60, ...padding }, maxZoom: 7, duration: 600 }
+      )
+    }
+
+    return () => {
+      replayRef.current = null
+      headRef.current?.remove()
+      for (const id of REPLAY_LAYERS) if (map.getLayer(id)) map.removeLayer(id)
+      for (const id of ['replay-lines', 'replay-points']) if (map.getSource(id)) map.removeSource(id)
+      setVisible(map, BASE_LAYERS, true)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [replayStops])
+
+  // Replay: each step.
+  const replayI = replay?.i
+  useEffect(() => {
+    const map = mapRef.current
+    const r = replayRef.current
+    if (!map || !r || replayI == null) return
+    r.i = replayI
+    showReplayUpTo(map, replayI)
+    const s = r.stops[replayI]
+    headRef.current?.setLngLat([s.lon, s.lat])
+  }, [replayI])
+
+  // Follow the selected stop.
+  const first = useRef(true)
+  const replaying = !!replayStops
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !selected || replaying) return
     if (!markerRef.current) markerRef.current = new maplibregl.Marker({ element: pulseEl() })
     markerRef.current.setLngLat([selected.lon, selected.lat]).addTo(map)
 
@@ -292,7 +455,7 @@ export default function JourneyMap({ stops, selected, onSelect, padding, nearMe,
       return
     }
     map.flyTo({ center: [selected.lon, selected.lat], zoom: Math.max(map.getZoom(), 5), padding, speed: 1.4 })
-  }, [selected, stops, padding, nearMe])
+  }, [selected, stops, padding, nearMe, replaying])
 
-  return <div ref={container} className="absolute inset-0" />
+  return <div ref={container} style={MAP_FILL} />
 }

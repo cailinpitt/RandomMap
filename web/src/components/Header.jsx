@@ -1,28 +1,99 @@
+import { useEffect, useRef, useState } from 'react'
 import { num } from '../lib/format.js'
 import { Link } from '../lib/router.jsx'
 import { setDark, useDark } from '../lib/theme.js'
 
-function NavLink({ to, active, label, children }) {
+const ITEM = 'rounded-lg px-2 lg:px-2.5 py-1.5 text-sm font-medium transition-colors'
+const IDLE = 'text-slate-600 hover:text-slate-900 dark:text-gh-muted dark:hover:text-slate-100'
+const ACTIVE = 'bg-slate-100 text-slate-900 dark:bg-gh-subtle dark:text-slate-100'
+
+const PAGES = [
+  { to: '/', emoji: '📍', label: 'Journey', match: (p) => p === '/' || p.startsWith('/stop/'), primary: true },
+  { to: '/gallery', emoji: '🖼️', label: 'Gallery', match: (p) => p === '/gallery', primary: true },
+  { to: '/passport', emoji: '🛂', label: 'Passport', match: (p) => p === '/passport' || p.startsWith('/country/'), primary: true },
+  { to: '/stats', emoji: '📊', label: 'Stats', match: (p) => p === '/stats' },
+  { to: '/about', emoji: 'ℹ️', label: 'About', match: (p) => p === '/about' },
+]
+const BLUESKY = 'https://bsky.app/profile/randommap.fyi'
+
+function NavLink({ page, path, iconOnly }) {
   return (
     <Link
-      to={to}
-      aria-label={label}
-      title={label}
-      className={`rounded-lg px-2 sm:px-2.5 py-1.5 text-sm font-medium transition-colors ${
-        active
-          ? 'bg-slate-100 text-slate-900 dark:bg-gh-subtle dark:text-slate-100'
-          : 'text-slate-600 hover:text-slate-900 dark:text-gh-muted dark:hover:text-slate-100'
-      }`}
+      to={page.to}
+      aria-label={page.label}
+      title={page.label}
+      className={`${ITEM} ${page.match(path) ? ACTIVE : IDLE}`}
     >
-      {children}
+      <span aria-hidden="true">{page.emoji}</span>
+      {!iconOnly && <span className="ml-1">{page.label}</span>}
     </Link>
+  )
+}
+
+/** Phones and tablets: the secondary pages in a small dropdown. */
+function MoreMenu({ path }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+  useEffect(() => setOpen(false), [path])
+  useEffect(() => {
+    if (!open) return
+    const close = (e) => !ref.current?.contains(e.target) && setOpen(false)
+    const esc = (e) => e.key === 'Escape' && setOpen(false)
+    addEventListener('pointerdown', close)
+    addEventListener('keydown', esc)
+    return () => {
+      removeEventListener('pointerdown', close)
+      removeEventListener('keydown', esc)
+    }
+  }, [open])
+  const active = PAGES.some((p) => !p.primary && p.match(path))
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label="More pages"
+        title="More"
+        className={`${ITEM} ${active || open ? ACTIVE : IDLE}`}
+      >
+        <span aria-hidden="true">☰</span>
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 top-full mt-1.5 w-48 rounded-xl border border-slate-200 dark:border-gh-border bg-white dark:bg-gh-surface p-1 shadow-lg"
+        >
+          {PAGES.filter((p) => !p.primary).map((p) => (
+            <Link
+              key={p.to}
+              to={p.to}
+              role="menuitem"
+              className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm ${p.match(path) ? ACTIVE : `${IDLE} hover:bg-slate-50 dark:hover:bg-gh-subtle`}`}
+            >
+              <span aria-hidden="true">{p.emoji}</span> {p.label}
+            </Link>
+          ))}
+          <a
+            href={BLUESKY}
+            target="_blank"
+            rel="noreferrer"
+            role="menuitem"
+            className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm ${IDLE} hover:bg-slate-50 dark:hover:bg-gh-subtle`}
+          >
+            <span aria-hidden="true">🦋</span> Follow on Bluesky
+          </a>
+        </div>
+      )}
+    </div>
   )
 }
 
 export default function Header({ path, totals }) {
   const dark = useDark()
   return (
-    <header className="relative z-20 h-14 border-b border-slate-200 dark:border-gh-border bg-white dark:bg-gh-surface">
+    <header className="relative z-30 h-14 border-b border-slate-200 dark:border-gh-border bg-white dark:bg-gh-surface">
       <div className="flex h-full items-center justify-between gap-2 px-3 sm:gap-3 sm:px-4">
         <div className="flex min-w-0 items-center gap-3">
           <Link
@@ -35,31 +106,28 @@ export default function Header({ path, totals }) {
             <span className="max-[349px]:hidden">RandomMap</span>
           </Link>
           {totals && (
-            <span className="hidden md:inline text-xs text-slate-500 dark:text-gh-muted">
+            <span className="hidden xl:inline text-xs text-slate-500 dark:text-gh-muted">
               {num(totals.stops)} stops · {totals.countries} of {totals.ofCountries} countries
             </span>
           )}
         </div>
-        <nav className="flex shrink-0 items-center sm:gap-1">
-          <NavLink to="/" label="Journey" active={path === '/' || path.startsWith('/stop/')}>
-            <span aria-hidden="true">📍</span> <span className="hidden sm:inline">Journey</span>
-          </NavLink>
-          <NavLink to="/passport" label="Passport" active={path === '/passport'}>
-            <span aria-hidden="true">🛂</span> <span className="hidden sm:inline">Passport</span>
-          </NavLink>
-          <NavLink to="/about" label="About" active={path === '/about'}>
-            <span aria-hidden="true">ℹ️</span> <span className="hidden sm:inline">About</span>
-          </NavLink>
-          <a
-            href="https://bsky.app/profile/randommap.fyi"
-            target="_blank"
-            rel="noreferrer"
-            aria-label="Follow on Bluesky"
-            title="Follow on Bluesky"
-            className="rounded-lg px-2 sm:px-2.5 py-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-gh-muted dark:hover:text-slate-100 transition-colors"
-          >
-            <span aria-hidden="true">🦋</span> <span className="hidden sm:inline">Follow</span>
-          </a>
+        <nav className="flex shrink-0 items-center lg:gap-1">
+          {/* Phones and tablets: icons, with the rest under ☰. */}
+          <div className="flex items-center lg:hidden">
+            {PAGES.filter((p) => p.primary).map((p) => (
+              <NavLink key={p.to} page={p} path={path} iconOnly />
+            ))}
+            <MoreMenu path={path} />
+          </div>
+          {/* Desktop: everything, labelled. */}
+          <div className="hidden items-center gap-1 lg:flex">
+            {PAGES.map((p) => (
+              <NavLink key={p.to} page={p} path={path} />
+            ))}
+            <a href={BLUESKY} target="_blank" rel="noreferrer" className={`${ITEM} ${IDLE}`}>
+              <span aria-hidden="true">🦋</span> Follow
+            </a>
+          </div>
           <button
             type="button"
             onClick={() => setDark(!dark)}

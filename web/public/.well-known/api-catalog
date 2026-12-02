@@ -2,20 +2,63 @@
   "linkset": [
     {
       "anchor": "https://data.randommap.fyi/data/journey.json",
-      "service-desc": [{ "href": "https://randommap.fyi/llms-full.txt", "type": "text/markdown" }],
-      "service-doc": [{ "href": "https://randommap.fyi/llms.txt", "type": "text/markdown" }]
+      "service-desc": [
+        {
+          "href": "https://randommap.fyi/llms-full.txt",
+          "type": "text/markdown"
+        }
+      ],
+      "service-doc": [
+        {
+          "href": "https://randommap.fyi/llms.txt",
+          "type": "text/markdown"
+        }
+      ]
     },
     {
       "anchor": "https://data.randommap.fyi/data/countries.json",
-      "service-desc": [{ "href": "https://randommap.fyi/llms-full.txt", "type": "text/markdown" }]
+      "service-desc": [
+        {
+          "href": "https://randommap.fyi/llms-full.txt",
+          "type": "text/markdown"
+        }
+      ]
     },
     {
       "anchor": "https://data.randommap.fyi/data/stops/",
-      "service-desc": [{ "href": "https://randommap.fyi/llms-full.txt", "type": "text/markdown" }]
+      "service-desc": [
+        {
+          "href": "https://randommap.fyi/llms-full.txt",
+          "type": "text/markdown"
+        }
+      ]
     },
     {
       "anchor": "https://data.randommap.fyi/data/world.geojson",
-      "service-desc": [{ "href": "https://randommap.fyi/llms-full.txt", "type": "text/markdown" }]
+      "service-desc": [
+        {
+          "href": "https://randommap.fyi/llms-full.txt",
+          "type": "text/markdown"
+        }
+      ]
+    },
+    {
+      "anchor": "https://data.randommap.fyi/data/stats.json",
+      "service-desc": [
+        {
+          "href": "https://randommap.fyi/llms-full.txt",
+          "type": "text/markdown"
+        }
+      ]
+    },
+    {
+      "anchor": "https://data.randommap.fyi/data/videos.json",
+      "service-desc": [
+        {
+          "href": "https://randommap.fyi/llms-full.txt",
+          "type": "text/markdown"
+        }
+      ]
     }
   ]
 }

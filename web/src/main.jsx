@@ -1,14 +1,31 @@
-import { StrictMode, useEffect, useState } from 'react'
+import { lazy, StrictMode, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import AboutPage from './components/AboutPage.jsx'
 import Header from './components/Header.jsx'
-import MapLayout from './components/MapLayout.jsx'
-import PassportPage from './components/PassportPage.jsx'
 import { loadJourney } from './lib/data.js'
 import { num } from './lib/format.js'
 import { usePath } from './lib/router.jsx'
 import { useLiveJourney } from './lib/schedule.js'
 import './index.css'
+
+// Pages load on demand, so e.g. the About page doesn't download the map
+// library.
+const AboutPage = lazy(() => import('./components/AboutPage.jsx'))
+const CountryPage = lazy(() => import('./components/CountryPage.jsx'))
+const GalleryPage = lazy(() => import('./components/GalleryPage.jsx'))
+const MapLayout = lazy(() => import('./components/MapLayout.jsx'))
+const PassportPage = lazy(() => import('./components/PassportPage.jsx'))
+const StatsPage = lazy(() => import('./components/StatsPage.jsx'))
+
+const TITLES = {
+  '/passport': 'Passport · RandomMap',
+  '/about': 'About · RandomMap',
+  '/gallery': 'Gallery · RandomMap',
+  '/stats': 'Stats · RandomMap',
+}
+
+const Loading = ({ what = 'the journey' }) => (
+  <div className="p-8 text-center text-sm text-slate-500">Loading {what}…</div>
+)
 
 function App() {
   const path = usePath()
@@ -22,23 +39,28 @@ function App() {
   useLiveJourney(journey, setJourney)
 
   const stopMatch = path.match(/^\/stop\/(\d+)\/?$/)
+  const countryMatch = path.match(/^\/country\/([a-z0-9-]+)\/?$/)
 
-  // Per-page titles (the prerendered HTML sets these too, for crawlers).
+  // Per-page titles (the prerendered HTML sets these too, for crawlers). The
+  // country page sets its own once it knows the name.
   useEffect(() => {
-    let title = 'RandomMap · a bot wandering the Earth'
-    if (path === '/passport') title = 'Passport · RandomMap'
-    else if (path === '/about') title = 'About · RandomMap'
-    else if (stopMatch && journey) {
+    if (countryMatch) return
+    let title = TITLES[path] || 'RandomMap · a bot wandering the Earth'
+    if (stopMatch && journey) {
       const s = journey.stops.find((x) => x.n === +stopMatch[1])
       if (s) title = `Stop #${num(s.n)}: ${s.name} · RandomMap`
     }
     document.title = title
-  }, [path, journey, stopMatch?.[1]])
+  }, [path, journey, stopMatch?.[1], countryMatch?.[1]])
+
   let page
   if (error) page = <p className="p-8 text-center text-sm text-red-600">Couldn’t load the journey: {error}</p>
-  else if (!journey) page = <div className="p-8 text-center text-sm text-slate-500">Loading the journey…</div>
-  else if (path === '/passport') page = <PassportPage />
   else if (path === '/about') page = <AboutPage />
+  else if (!journey) page = <Loading />
+  else if (path === '/passport') page = <PassportPage />
+  else if (path === '/gallery') page = <GalleryPage journey={journey} />
+  else if (path === '/stats') page = <StatsPage journey={journey} />
+  else if (countryMatch) page = <CountryPage journey={journey} slug={countryMatch[1]} />
   else if (path === '/' || stopMatch) page = <MapLayout journey={journey} n={stopMatch ? +stopMatch[1] : null} />
   else
     page = (
@@ -51,7 +73,7 @@ function App() {
   return (
     <>
       <Header path={path} totals={journey?.totals} />
-      {page}
+      <Suspense fallback={<Loading what="the page" />}>{page}</Suspense>
     </>
   )
 }

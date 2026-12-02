@@ -22,6 +22,8 @@ All public, no auth, CORS-enabled for the site. Base: https://data.randommap.fyi
 - /data/stops/<n>.json
 - /data/countries.json
 - /data/world.geojson
+- /data/stats.json
+- /data/videos.json
 - /media/<n>/... and /originals/<n>/... (images and videos)
 
 ## journey.json
@@ -29,6 +31,7 @@ All public, no auth, CORS-enabled for the site. Base: https://data.randommap.fyi
 ```
 {
   "generatedAt": "2026-12-01T03:14:57.000Z",
+  "mediaBase": "https://data.randommap.fyi",
   "totals": { "stops": 7085, "countries": 120, "ofCountries": 240 },
   "stops": [[n, lat, lon, name, country, leg, t], ...]   // oldest first
 }
@@ -39,6 +42,7 @@ All public, no auth, CORS-enabled for the site. Base: https://data.randommap.fyi
 - `country`: ISO 3166-1 alpha-2 code, or the country name for areas Natural Earth leaves without a code (Somaliland, Northern Cyprus, Siachen Glacier). null if unknown (e.g. open ocean on very old stops).
 - `leg`: how the bot got here: `s` start, `w` walk, `f` flight, `l` landmark, `a` antipode.
 - `t`: when it was posted.
+- `mediaBase`: prefix for archived media; a stop's satellite thumbnail is `<mediaBase>/media/<n>/satellite-400.webp`.
 
 ## stops/<n>.json
 
@@ -77,6 +81,38 @@ All public, no auth, CORS-enabled for the site. Base: https://data.randommap.fyi
 ```
 - `countries` is sorted by first visit. `cc` uses the same keys as journey.json `country`.
 - Territories sharing a parent's code (e.g. Ashmore and Cartier Islands, AU) count toward the parent.
+
+## stats.json
+
+```
+{
+  "generatedAt": "...", "stops": 7128, "days": 313, "since": <ref>, "totalMi": 39905926,
+  "legs": { "teleport": { "count": 7059, "mi": 39856135 }, "walk": { "count": 61, "mi": 10066 },
+            "flight": {...}, "landmark": {...}, "antipode": {...} },
+  "journeySince": <ref>,
+  "longestFlight": { "mi": 7773, "from": <ref>, "to": <ref> },
+  "longestWalk": { "mi": 273, "from": <ref>, "to": <ref> },
+  "longestOverland": { "stops": 31, "from": <ref>, "to": <ref> },
+  "records": { "northernmost": <ref+value>, "southernmost", "easternmost", "westernmost",
+               "hottest", "coldest", "highest", "lowest" },
+  "weatherSince": <ref>,
+  "continents": [{ "name": "Africa", "stops": 1365 }],
+  "topCountries": [{ "cc": "AU", "name": "Australia", "stops": 1150 }],
+  "landmarks": [{ ...<ref>, "landmark": "the Matterhorn" }]
+}
+```
+- `<ref>` is a stop: `{ n, name, cc, t }`; records add `value` (degrees for the compass records, °F, or feet).
+- `teleport` legs are the random hourly jumps from before journey mode; `journeySince` is the stop journey mode began from. Walk/flight/landmark/antipode count only legs after it. `totalMi` is the great-circle sum of every leg.
+- Temperature and elevation records only cover stops from `weatherSince` on.
+
+## videos.json
+
+```
+{ "generatedAt": "...", "videos": [{ "n": 7119, "name": "Stepanivka, Ukraine", "cc": "UA", "kind": "thennow",
+    "text": "🕰️ Then and now: 2007 → 2024\n<credit>", "alt": "...", "w": 640, "h": 640,
+    "poster": "...", "mp4": "...", "t": 1796219525 }] }
+```
+Every video reply, newest stop first. Same fields as a stop's `videos[]`, plus the stop's `n`, `name` and `cc`.
 
 ## world.geojson
 
