@@ -29,6 +29,17 @@ export const loadJourney = async () => {
   return { ...j, stops: j._parsed }
 }
 
+/**
+ * Fetch journey.json again, skipping both the in-page cache and the browser's
+ * HTTP cache, to pick up a new stop without a reload.
+ */
+export const refreshJourney = async () => {
+  const r = await fetch(`${BASE}/journey.json?t=${Date.now()}`, { cache: 'no-store' })
+  if (!r.ok) throw new Error(`journey.json: HTTP ${r.status}`)
+  cache.set('journey.json', Promise.resolve(await r.json()))
+  return loadJourney()
+}
+
 export const loadStop = (n) => getJSON(`stops/${n}.json`)
 export const loadPassport = () => getJSON('countries.json')
 export const loadWorld = () => getJSON('world.geojson')

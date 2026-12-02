@@ -7,6 +7,7 @@ import PassportPage from './components/PassportPage.jsx'
 import { loadJourney } from './lib/data.js'
 import { num } from './lib/format.js'
 import { usePath } from './lib/router.jsx'
+import { useLiveJourney } from './lib/schedule.js'
 import './index.css'
 
 function App() {
@@ -17,6 +18,8 @@ function App() {
   useEffect(() => {
     loadJourney().then(setJourney).catch((e) => setError(e.message))
   }, [])
+
+  useLiveJourney(journey, setJourney)
 
   const stopMatch = path.match(/^\/stop\/(\d+)\/?$/)
 

@@ -3,6 +3,7 @@ import { distanceLabel, milesBetween } from '../lib/format.js'
 import { navigate } from '../lib/router.jsx'
 import { useMediaQuery } from '../lib/theme.js'
 import JourneyMap from './JourneyMap.jsx'
+import NextStop from './NextStop.jsx'
 import StopPanel from './StopPanel.jsx'
 
 const PANEL_W = 440
@@ -49,7 +50,7 @@ function useNearMe(stops) {
 }
 
 /** The map plus its floating controls (near-me button and its note). */
-function MapArea({ journey, selected, padding, near, cooperative, toastLeft }) {
+function MapArea({ journey, selected, padding, near, cooperative, toastLeft, pillRight = 10 }) {
   const current = journey.stops.at(-1)
   return (
     <>
@@ -61,6 +62,7 @@ function MapArea({ journey, selected, padding, near, cooperative, toastLeft }) {
         cooperative={cooperative}
         onSelect={(sn) => navigate(sn === current.n ? '/' : `/stop/${sn}`)}
       />
+      <NextStop latestT={current.t} className="absolute top-[10px] z-10" style={{ right: pillRight }} />
       <button
         type="button"
         onClick={near.locate}
@@ -125,6 +127,7 @@ export default function MapLayout({ journey, n }) {
           padding={padding}
           near={near}
           toastLeft={`calc((100% - ${PANEL_W}px) / 2)`}
+          pillRight={PANEL_W + 10}
         />
         <aside
           className="absolute right-0 top-0 bottom-0 z-10 overflow-y-auto border-l border-slate-200 dark:border-gh-border bg-white/95 dark:bg-gh-surface/95 backdrop-blur"
