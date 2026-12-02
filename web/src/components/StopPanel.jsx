@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { loadStop } from '../lib/data.js'
 import { dateTimeLabel, flag, LEG_EMOJI, num, RECENT_DOTS, timeAgo } from '../lib/format.js'
 import { Link } from '../lib/router.jsx'
+import { useNow } from '../lib/schedule.js'
 
 const IMAGE_TABS = {
   satellite: { emoji: '🛰️', label: 'Satellite' },
@@ -190,6 +191,7 @@ function RecentJourney({ stops, currentN }) {
 export default function StopPanel({ n, isCurrent, journey }) {
   const [stop, setStop] = useState(null)
   const [error, setError] = useState(null)
+  const now = useNow(30 * 1000) // keeps "12 min ago" current
 
   useEffect(() => {
     let live = true
@@ -200,7 +202,7 @@ export default function StopPanel({ n, isCurrent, journey }) {
     return () => {
       live = false
     }
-  }, [n])
+  }, [n, journey])
 
   if (error) return <p className="p-5 text-sm text-red-600">Couldn’t load stop #{n}: {error}</p>
   if (!stop || stop.n !== n) {
@@ -235,7 +237,7 @@ export default function StopPanel({ n, isCurrent, journey }) {
             </span>
           )}
           <time className="text-slate-500 dark:text-gh-muted" dateTime={new Date(stop.t * 1000).toISOString()} title={dateTimeLabel(stop.t)}>
-            {timeAgo(stop.t)}
+            {timeAgo(stop.t, now)}
           </time>
         </div>
         <h2 className="mt-1.5 text-xl font-bold tracking-tight leading-snug text-slate-900 dark:text-slate-100">

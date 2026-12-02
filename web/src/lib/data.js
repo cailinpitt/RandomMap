@@ -36,7 +36,11 @@ export const loadJourney = async () => {
 export const refreshJourney = async () => {
   const r = await fetch(`${BASE}/journey.json?t=${Date.now()}`, { cache: 'no-store' })
   if (!r.ok) throw new Error(`journey.json: HTTP ${r.status}`)
-  cache.set('journey.json', Promise.resolve(await r.json()))
+  const j = await r.json()
+  // The old latest stop's file was cached before it had a "next"; drop the
+  // cached stop files so they're fetched fresh.
+  for (const key of cache.keys()) if (key.startsWith('stops/')) cache.delete(key)
+  cache.set('journey.json', Promise.resolve(j))
   return loadJourney()
 }
 
