@@ -34,6 +34,10 @@ flock -n tmp/sync-media-recent.lock node scripts/sync-media.js --recent-hours=6 
 flock -n tmp/sync-media.lock node scripts/sync-media.js --limit=100 \
   || echo "catch-up media sync skipped (backfill running, or failed)"
 
+# Image features for lookalikes and the color mosaic (new stops only; the
+# first run backfills everything, about 3 minutes).
+node scripts/image-features.js || echo "image features failed"
+
 rm -rf "$OUT"
 node scripts/export-web.js --out="$OUT"
 

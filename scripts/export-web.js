@@ -12,6 +12,11 @@
 //   world.geojson        simplified country shapes for the passport map
 //   stats.json           totals, records and breakdowns for the stats page
 //   videos.json          every video reply (zoom-ins, then-and-now), newest first
+//   colors.json          each stop's average image color, for the mosaic
+//   diary.json           one entry per week: route, stats, highlights, recap link
+//
+// Lookalikes and colors come from tmp/image-features.json
+// (scripts/image-features.js); stops without features just go without.
 //
 // Images and videos: the archived copies on R2 (scripts/sync-media.js) for
 // stops that have been synced; otherwise the copies Bluesky already hosts for
@@ -38,6 +43,8 @@ const CACHE = path.join(ROOT, 'tmp', 'bsky-posts-cache.json')
 const countries = require(path.join(ROOT, 'data', 'countries.json'))
 const { countryName: nameForCode } = require(path.join(ROOT, 'lib', 'land.js'))
 const { haversineMi } = require(path.join(ROOT, 'lib', 'geo.js'))
+const { findLookalikes } = require(path.join(ROOT, 'lib', 'lookalikes.js'))
+const FEATURES = path.join(ROOT, 'tmp', 'image-features.json')
 // Same lookup the bot uses (territories sharing a parent's code get the parent's name).
 const countryName = { get: nameForCode }
 
@@ -142,6 +149,57 @@ const fetchVideoReplies = async (did, cache) => {
   } while (cursor && !sawKnown)
   process.stdout.write('\n')
   fs.writeFileSync(CACHE, JSON.stringify(cache))
+}
+
+// --- Weekly recap posts ------------------------------------------------------------
+// Top-level posts starting "📅 Week in review", keyed by the week they recap.
+// Reads the feed back until it passes the newest recap already cached (or ~7
+// weeks on the first run).
+const RECAP_PREFIX = '📅 Week in review'
+const fetchRecaps = async (did, cache) => {
+  cache.recaps = cache.recaps || {} // week -> { url, t }
+  const newest = Math.max(0, ...Object.values(cache.recaps).map((r) => r.t))
+  let cursor
+  let pages = 0
+  while (pages < 12) {
+    const qs = new URLSearchParams({ actor: did, limit: '100', filter: 'posts_no_replies' })
+    if (cursor) qs.set('cursor', cursor)
+    const res = await fetch(`https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?${qs}`)
+    if (!res.ok) throw new Error(`getAuthorFeed HTTP ${res.status}`)
+    const page = await res.json()
+    pages++
+    let oldest = Infinity
+    for (const { post: p } of page.feed) {
+      if (p.author.did !== did) continue
+      const t = Math.round(Date.parse(p.record.createdAt) / 1000)
+      oldest = Math.min(oldest, t)
+      if (!p.record.text.startsWith(RECAP_PREFIX)) continue
+      cache.recaps[weekKey(t)] = { t, url: `https://bsky.app/profile/${did}/post/${p.uri.split('/').pop()}` }
+    }
+    cursor = page.cursor
+    if (!cursor || oldest < newest) break
+  }
+  fs.writeFileSync(CACHE, JSON.stringify(cache))
+}
+
+// The bot's week: Monday to Sunday in its own time zone (US Central), keyed
+// like "2026-W48", the same as lib/recap.js.
+const TZ = 'America/Chicago'
+const localDate = (t) => {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', { timeZone: TZ, year: 'numeric', month: 'numeric', day: 'numeric' })
+      .formatToParts(new Date(t * 1000))
+      .map((x) => [x.type, x.value])
+  )
+  return new Date(Date.UTC(+parts.year, +parts.month - 1, +parts.day))
+}
+const weekKey = (t) => {
+  const d = localDate(t)
+  const day = d.getUTCDay() || 7
+  d.setUTCDate(d.getUTCDate() + 4 - day)
+  const yearStart = Date.UTC(d.getUTCFullYear(), 0, 1)
+  const week = Math.ceil(((d - yearStart) / 86400000 + 1) / 7)
+  return `${d.getUTCFullYear()}-W${String(week).padStart(2, '0')}`
 }
 
 // Old posts had satellite, hybrid, terrain; newer ones satellite, hybrid,
@@ -273,10 +331,111 @@ const buildStats = (visits, generatedAt) => {
     },
     // Weather and elevation are recorded from this stop on.
     weatherSince: withWeather.length ? ref(withWeather[0]) : null,
+    // [n, t, tempF, elevationFt] for every stop with weather, oldest first.
+    weather: withWeather.map((v) => [
+      v.n,
+      Math.round(v.timestamp / 1000),
+      Math.round(v.temp_f * 10) / 10,
+      v.elevation_ft == null ? null : Math.round(v.elevation_ft),
+    ]),
     continents,
     topCountries: countryStops.slice(0, 12),
     landmarks: visits.filter((v) => v.landmark).map((v) => ({ ...ref(v), landmark: v.landmark })),
   }
+}
+
+// --- Diary -----------------------------------------------------------------------------
+
+const buildDiary = (visits, videos, recaps) => {
+  const ref = (v) => ({ n: v.n, name: v.location_name, cc: v.country_code || v.country || null, t: Math.round(v.timestamp / 1000) })
+  const firstWalk = visits.findIndex((v) => v.leg === 'walk')
+  const journeyStartN = firstWalk > 0 ? visits[firstWalk - 1].n : Infinity
+  const videosByN = new Map()
+  for (const v of videos) videosByN.set(v.n, [...(videosByN.get(v.n) || []), v.kind])
+
+  const weeks = new Map()
+  for (const [i, v] of visits.entries()) {
+    const key = weekKey(Math.round(v.timestamp / 1000))
+    if (!weeks.has(key)) weeks.set(key, [])
+    weeks.get(key).push({ v, prev: visits[i - 1] })
+  }
+
+  const seen = new Set()
+  const out = []
+  for (const [week, rows] of weeks) {
+    const legs = {}
+    let longest = null
+    const countries = new Map()
+    const newCountries = []
+    const continents = new Set()
+    let zoom = 0
+    let thennow = 0
+    for (const { v, prev } of rows) {
+      const cc = v.country_code || v.country
+      if (cc) {
+        countries.set(cc, (countries.get(cc) || 0) + 1)
+        if (!seen.has(cc)) {
+          seen.add(cc)
+          if (v.n > 1) newCountries.push(cc)
+        }
+      }
+      if (v.continent) continents.add(v.continent)
+      for (const kind of videosByN.get(v.n) || []) kind === 'thennow' ? thennow++ : zoom++
+      if (!prev) continue
+      const mi = haversineMi(prev.lat, prev.lon, v.lat, v.lon)
+      const leg = v.n <= journeyStartN ? 'teleport' : v.leg || 'flight'
+      legs[leg] = legs[leg] || { count: 0, mi: 0 }
+      legs[leg].count++
+      legs[leg].mi += mi
+      if (leg !== 'teleport' && (!longest || mi > longest.mi)) longest = { mi: Math.round(mi), leg, from: ref(prev), to: ref(v) }
+    }
+    for (const l of Object.values(legs)) l.mi = Math.round(l.mi)
+    const vs = rows.map((r) => r.v)
+    const extreme = (field, pick) => {
+      const have = vs.filter((v) => v[field] != null)
+      if (!have.length) return null
+      const best = have.reduce((a, b) => (pick(b[field], a[field]) ? b : a))
+      return { ...ref(best), value: Math.round(best[field]) }
+    }
+    // The most detailed images, one per country.
+    const perCountry = new Set()
+    const highlights = [...vs]
+      .filter((v) => v.score != null)
+      .sort((a, b) => b.score - a.score)
+      .filter((v) => {
+        const k = v.country_code || v.country || v.n
+        if (perCountry.has(k)) return false
+        perCountry.add(k)
+        return true
+      })
+      .slice(0, 4)
+      .map((v) => v.n)
+    const nameFor = (cc) => nameForCode(cc) || cc
+    out.push({
+      week,
+      stops: vs.length,
+      first: ref(vs[0]),
+      last: ref(vs[vs.length - 1]),
+      journey: vs[vs.length - 1].n > journeyStartN,
+      legs,
+      longest,
+      countries: [...countries]
+        .map(([cc, stops]) => ({ cc, name: nameFor(cc), stops }))
+        .sort((a, b) => b.stops - a.stops),
+      newCountries: newCountries.map((cc) => ({ cc, name: nameFor(cc) })),
+      continents: [...continents],
+      hottest: extreme('temp_f', (a, b) => a > b),
+      coldest: extreme('temp_f', (a, b) => a < b),
+      highest: extreme('elevation_ft', (a, b) => a > b),
+      landmarks: vs.filter((v) => v.landmark).map((v) => ({ ...ref(v), landmark: v.landmark })),
+      videos: { zoom, thennow },
+      highlights,
+      // [lat, lon, legCode] for the route sketch.
+      route: vs.map((v) => [Math.round(v.lat * 100) / 100, Math.round(v.lon * 100) / 100, LEG_CODES[v.leg] || 'f']),
+      recap: recaps[week]?.url || null,
+    })
+  }
+  return out.reverse() // newest first
 }
 
 // --- Main ----------------------------------------------------------------------------
@@ -315,6 +474,20 @@ const main = async () => {
   await fetchPosts(visits.map((v) => v.uri), cache)
   const did = visits.find((v) => v.uri)?.uri.split('/')[2]
   if (did) await fetchVideoReplies(did, cache)
+  if (did) {
+    try {
+      await fetchRecaps(did, cache)
+    } catch (err) {
+      console.log(`  Recap lookup failed: ${err.message}`)
+    }
+  }
+
+  // Lookalikes and colors from the image features, when present.
+  let features = {}
+  try {
+    features = JSON.parse(fs.readFileSync(FEATURES, 'utf8'))
+  } catch {}
+  const lookalikes = findLookalikes(features)
   const videosByRoot = new Map()
   for (const v of Object.values(cache.videos || {})) {
     if (!videosByRoot.has(v.root)) videosByRoot.set(v.root, [])
@@ -403,6 +576,7 @@ const main = async () => {
       text: post?.text || null,
       links: post?.links || [],
       ...stopMedia(v, post),
+      lookalikes: lookalikes.get(v.n) || [],
       prev: i > 0 ? visits[i - 1].n : null,
       next: i < visits.length - 1 ? visits[i + 1].n : null,
     }
@@ -421,6 +595,19 @@ const main = async () => {
 
   fs.writeFileSync(path.join(OUT, 'journey.json'), JSON.stringify(journey))
   fs.writeFileSync(path.join(OUT, 'stats.json'), JSON.stringify(buildStats(visits, journey.generatedAt)))
+  const hex = (rgb) => rgb.map((c) => c.toString(16).padStart(2, '0')).join('')
+  fs.writeFileSync(
+    path.join(OUT, 'colors.json'),
+    JSON.stringify({
+      generatedAt: journey.generatedAt,
+      // [n, "rrggbb"], oldest first
+      colors: visits.filter((v) => features[v.n]).map((v) => [v.n, hex(features[v.n].rgb)]),
+    })
+  )
+  fs.writeFileSync(
+    path.join(OUT, 'diary.json'),
+    JSON.stringify({ generatedAt: journey.generatedAt, weeks: buildDiary(visits, videos, cache.recaps || {}) })
+  )
   fs.writeFileSync(path.join(OUT, 'videos.json'), JSON.stringify({ generatedAt: journey.generatedAt, videos }))
   fs.writeFileSync(path.join(OUT, 'countries.json'), JSON.stringify(passport))
   fs.writeFileSync(path.join(OUT, 'world.geojson'), JSON.stringify(worldGeoJSON()))
