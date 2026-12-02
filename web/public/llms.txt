@@ -6,9 +6,11 @@ The bot travels a continuous route: most hours it moves 50–280 miles on from i
 
 ## Data
 - [Journey (JSON)](https://data.randommap.fyi/data/journey.json): every stop, compact: `stops[]` rows of `[n, lat, lon, name, country, leg, unixSeconds]`, plus `totals` and `mediaBase`.
-- [Stop detail (JSON)](https://data.randommap.fyi/data/stops/7085.json): one file per stop at `/data/stops/<n>.json`: post text and links, images, videos, weather, previous/next stop.
+- [Stop detail (JSON)](https://data.randommap.fyi/data/stops/7085.json): one file per stop at `/data/stops/<n>.json`: post text and links, images, videos, weather, lookalike stops, previous/next stop.
 - [Passport (JSON)](https://data.randommap.fyi/data/countries.json): visits and first visit per country, plus countries not yet visited.
 - [Stats (JSON)](https://data.randommap.fyi/data/stats.json): distance traveled, legs by type, longest flight and walk, records (northernmost, hottest, highest…), stops per continent and top countries.
+- [Diary (JSON)](https://data.randommap.fyi/data/diary.json): one entry per week: route, legs, countries and first visits, weather extremes, highlight stops, recap post link.
+- [Colors (JSON)](https://data.randommap.fyi/data/colors.json): each stop's average satellite-image color.
 - [Videos (JSON)](https://data.randommap.fyi/data/videos.json): every zoom-in and then-and-now video reply, newest first.
 - [Country shapes (GeoJSON)](https://data.randommap.fyi/data/world.geojson): simplified outlines, keyed like the passport.
 - Media: `https://data.randommap.fyi/media/<n>/<kind>.webp` (and `-400.webp` thumbnails, `.mp4` videos); originals as posted under `/originals/<n>/`.
@@ -20,7 +22,9 @@ The bot travels a continuous route: most hours it moves 50–280 miles on from i
 - [Passport](https://randommap.fyi/passport): countries visited and not yet visited.
 - Country pages: `https://randommap.fyi/country/<code>` (lowercase ISO code, or a name slug for places without one, e.g. [/country/br](https://randommap.fyi/country/br), /country/somaliland): every stop in that country.
 - [Gallery](https://randommap.fyi/gallery): satellite thumbnails of every stop; [videos](https://randommap.fyi/gallery#videos) and the [then-and-now collection](https://randommap.fyi/gallery#then-and-now).
-- [Stats](https://randommap.fyi/stats): the journey in numbers and records.
+- [Stats](https://randommap.fyi/stats): the journey in numbers and records, with temperature and elevation charts.
+- [Diary](https://randommap.fyi/diary): one entry per week (Monday–Sunday, US Central), linkable as `/diary#2026-W49`.
+- [Color mosaic](https://randommap.fyi/gallery#colors): every stop as a square of its image's average color.
 - [About](https://randommap.fyi/about): what the bot does and where the data comes from.
 
 ## Notes

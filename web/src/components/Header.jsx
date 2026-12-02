@@ -12,6 +12,7 @@ const PAGES = [
   { to: '/gallery', emoji: '🖼️', label: 'Gallery', match: (p) => p === '/gallery', primary: true },
   { to: '/passport', emoji: '🛂', label: 'Passport', match: (p) => p === '/passport' || p.startsWith('/country/'), primary: true },
   { to: '/stats', emoji: '📊', label: 'Stats', match: (p) => p === '/stats' },
+  { to: '/diary', emoji: '📔', label: 'Diary', match: (p) => p === '/diary' },
   { to: '/about', emoji: 'ℹ️', label: 'About', match: (p) => p === '/about' },
 ]
 const BLUESKY = 'https://bsky.app/profile/randommap.fyi'

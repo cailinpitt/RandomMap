@@ -60,3 +60,5 @@ export const thumbUrl = (journey, n) => `${journey.mediaBase || ''}/media/${n}/s
 export const countrySlug = (cc) =>
   /^[A-Z]{2}$/.test(cc) ? cc.toLowerCase() : cc.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 export const countryPath = (cc) => `/country/${countrySlug(cc)}`
+export const loadColors = () => getJSON('colors.json')
+export const loadDiary = () => getJSON('diary.json')

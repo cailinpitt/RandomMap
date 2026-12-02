@@ -24,6 +24,8 @@ All public, no auth, CORS-enabled for the site. Base: https://data.randommap.fyi
 - /data/world.geojson
 - /data/stats.json
 - /data/videos.json
+- /data/diary.json
+- /data/colors.json
 - /media/<n>/... and /originals/<n>/... (images and videos)
 
 ## journey.json
@@ -58,6 +60,7 @@ All public, no auth, CORS-enabled for the site. Base: https://data.randommap.fyi
   "links": [{ "start": 40, "end": 59, "uri": "https://..." }],
   "images": [{ "kind": "satellite", "thumb": "...", "full": "...", "original": "...", "alt": "...", "w": 1280, "h": 1280 }],
   "videos": [{ "kind": "zoom", "text": "🎬 Zooming in from orbit", "alt": "...", "w": 720, "h": 720, "poster": "...", "mp4": "...", "t": 1796089530 }],
+  "lookalikes": [6372, 6987, 6174, 6345, 6427, 7079],
   "prev": 7084, "next": null
 }
 ```
@@ -65,6 +68,7 @@ All public, no auth, CORS-enabled for the site. Base: https://data.randommap.fyi
 - `links`: the post's link facets. `start`/`end` are UTF-8 byte offsets into `text`.
 - `images[].kind`: `satellite`, `hybrid` (satellite with labels), `locator` (zoomed-out map; a terrain view on older posts), `street` (street-level photo, credited in `alt`). `thumb` is ~400px. `original` (when present) is the file exactly as posted.
 - `videos[].kind`: `zoom` (zoom-in from orbit) or `thennow` (crossfade between old and new imagery; `text` includes the years and imagery credit).
+- `lookalikes`: up to 6 other stops whose satellite images are most alike in color and texture (hue/saturation/brightness histograms plus detail and edge measures), most similar first; stops within 6 of this one are excluded.
 - `tempF`, `elevationFt`, `legMi`, `zoom` are null on older stops that predate them.
 - Media URLs point at data.randommap.fyi once a stop's media is archived; until then they may point at Bluesky's CDN (cdn.bsky.app).
 
@@ -104,6 +108,31 @@ All public, no auth, CORS-enabled for the site. Base: https://data.randommap.fyi
 - `<ref>` is a stop: `{ n, name, cc, t }`; records add `value` (degrees for the compass records, °F, or feet).
 - `teleport` legs are the random hourly jumps from before journey mode; `journeySince` is the stop journey mode began from. Walk/flight/landmark/antipode count only legs after it. `totalMi` is the great-circle sum of every leg.
 - Temperature and elevation records only cover stops from `weatherSince` on.
+- `weather`: `[n, t, tempF, elevationFt]` for every stop with weather, oldest first.
+
+## diary.json
+
+```
+{ "generatedAt": "...", "weeks": [{                      // newest first
+    "week": "2026-W49", "stops": 64, "first": <ref>, "last": <ref>,
+    "journey": true,                                     // false for random-jump weeks
+    "legs": { "walk": { "count": 58, "mi": 9596 }, "flight": {...}, "teleport": {...} },
+    "longest": { "mi": 7773, "leg": "flight", "from": <ref>, "to": <ref> },
+    "countries": [{ "cc": "CA", "name": "Canada", "stops": 17 }],
+    "newCountries": [{ "cc": "PT", "name": "Portugal" }],
+    "continents": ["North America", "Africa"],
+    "hottest": <ref+value>, "coldest": <ref+value>, "highest": <ref+value>,
+    "landmarks": [...], "videos": { "zoom": 6, "thennow": 9 },
+    "highlights": [7094, 7096, 7078, 7100],              // most detailed images, one per country
+    "route": [[lat, lon, legCode], ...],
+    "recap": "https://bsky.app/..." | null
+}] }
+```
+Weeks run Monday to Sunday in US Central time, keyed like ISO weeks.
+
+## colors.json
+
+`{ "generatedAt": "...", "colors": [[n, "rrggbb"], ...] }`: each stop's average satellite-image color, oldest first.
 
 ## videos.json
 

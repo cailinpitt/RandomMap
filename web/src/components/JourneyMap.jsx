@@ -1,5 +1,6 @@
 import maplibregl from '../lib/maplibre.js'
 import { useEffect, useRef } from 'react'
+import { nightFeatures, subsolarPoint } from '../lib/sun.js'
 import { useDark } from '../lib/theme.js'
 
 // Inline, because MapLibre's stylesheet (loaded with the map chunk, after the
@@ -223,6 +224,40 @@ const setVisible = (map, layers, visible) => {
   for (const id of layers) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none')
 }
 
+// --- Day and night ----------------------------------------------------------------
+
+const NIGHT_OPACITY = { light: [0.1, 0.07, 0.06, 0.06], dark: [0.22, 0.12, 0.1, 0.1] }
+
+const addNightLayer = (map, dark, visible) => {
+  if (map.getSource('night')) return
+  map.addSource('night', { type: 'geojson', data: nightFeatures() })
+  const [a, b, c, d] = NIGHT_OPACITY[dark ? 'dark' : 'light']
+  map.addLayer(
+    {
+      id: 'night',
+      type: 'fill',
+      source: 'night',
+      layout: { visibility: visible ? 'visible' : 'none' },
+      paint: {
+        'fill-color': dark ? '#000000' : '#0f172a',
+        'fill-opacity': ['match', ['get', 'altitude'], 0, a, -6, b, -12, c, d],
+        'fill-antialias': false,
+      },
+    },
+    // Under the basemap's labels (and so under our stops and route too).
+    map.getStyle().layers.find((l) => l.type === 'symbol')?.id
+  )
+}
+
+/** The sun, at the point where it's directly overhead. */
+const sunEl = () => {
+  const el = document.createElement('div')
+  el.className = 'pointer-events-none select-none text-xl leading-none drop-shadow'
+  el.textContent = '☀️'
+  el.title = 'Where the sun is overhead'
+  return el
+}
+
 /** "You are here" dot for the near-me feature. */
 const youEl = () => {
   const el = document.createElement('div')
@@ -255,7 +290,7 @@ const pulseEl = () => {
  * The journey map. `stops` is the whole journey (oldest first), `selected`
  * the stop to center on, `padding` keeps it clear of the panel/sheet.
  */
-export default function JourneyMap({ stops, selected, onSelect, padding, nearMe, cooperative, replay }) {
+export default function JourneyMap({ stops, selected, onSelect, padding, nearMe, cooperative, replay, globe = false, night = true }) {
   const container = useRef(null)
   const mapRef = useRef(null)
   const markerRef = useRef(null)
@@ -270,6 +305,11 @@ export default function JourneyMap({ stops, selected, onSelect, padding, nearMe,
   const headRef = useRef(null)
   const darkRef = useRef(dark)
   darkRef.current = dark
+  const globeRef = useRef(globe)
+  globeRef.current = globe
+  const nightRef = useRef(night)
+  nightRef.current = night
+  const sunRef = useRef(null)
 
   // Create the map once.
   useEffect(() => {
@@ -308,7 +348,9 @@ export default function JourneyMap({ stops, selected, onSelect, padding, nearMe,
     const map = mapRef.current
     if (!map || !stops) return
     const add = () => {
+      map.setProjection({ type: globeRef.current ? 'globe' : 'mercator' })
       if (!map.getSource('stops')) addLayers(map, stops, dark)
+      addNightLayer(map, dark, nightRef.current)
       if (!map.getSource('nearme')) {
         map.addSource('nearme', { type: 'geojson', data: nearMeLine(nearMeRef.current, stops) })
         map.addLayer(
@@ -356,6 +398,32 @@ export default function JourneyMap({ stops, selected, onSelect, padding, nearMe,
     }
     map.getSource('nearme')?.setData(nearMeLine(nearMe, stops))
   }, [nearMe, stops])
+
+  // Globe or flat.
+  useEffect(() => {
+    const map = mapRef.current
+    if (map?.isStyleLoaded()) map.setProjection({ type: globe ? 'globe' : 'mercator' })
+  }, [globe])
+
+  // Day/night shading and the sun, refreshed every minute.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    const update = () => {
+      map.getSource('night')?.setData(nightFeatures())
+      if (!sunRef.current) sunRef.current = new maplibregl.Marker({ element: sunEl() })
+      const sun = subsolarPoint()
+      sunRef.current.setLngLat([sun.lon, sun.lat])
+    }
+    if (map.getLayer('night')) map.setLayoutProperty('night', 'visibility', night ? 'visible' : 'none')
+    // No sun on the globe: a marker on the far side would show through it.
+    if (!night || globe) sunRef.current?.remove()
+    if (!night) return
+    update()
+    if (!globe) sunRef.current.addTo(map)
+    const id = setInterval(update, 60 * 1000)
+    return () => clearInterval(id)
+  }, [night, globe])
 
   // Replay: start (new list of stops) and stop.
   const replayStops = replay?.stops

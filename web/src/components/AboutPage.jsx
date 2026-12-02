@@ -93,15 +93,18 @@ export default function AboutPage() {
             <Link to="/" className={A}>Journey</Link>: the current stop, the recent route, and a countdown to the next
             one. Tap any dot to open that stop, use <strong>Near me</strong> to find the closest stop to you (your
             location never leaves your device), <strong>Surprise me</strong> for a random one, or{' '}
-            <strong>Replay</strong> to watch the journey play back.
+            <strong>Replay</strong> to watch the journey play back. 🌗 shades where it’s night right now, and 🌐 turns
+            the map into a globe.
           </Li>
           <Li emoji="🗂️">
             Every stop has its own page at <code>/stop/&lt;number&gt;</code>, with all of its images and videos and
             the other times the bot passed nearby. On a keyboard, ← and → step through the journey.
           </Li>
           <Li emoji="🖼️">
-            <Link to="/gallery" className={A}>Gallery</Link>: every stop from above, filtered by continent or country,
-            plus every zoom-in and <Link to="/gallery#then-and-now" className={A}>then-and-now</Link> video.
+            <Link to="/gallery" className={A}>Gallery</Link>: every stop from above, filtered by continent or country;
+            every zoom-in and <Link to="/gallery#then-and-now" className={A}>then-and-now</Link> video; and a{' '}
+            <Link to="/gallery#colors" className={A}>color mosaic</Link> of the whole journey. Each stop also lists its
+            lookalikes: stops elsewhere whose imagery has the same colors and texture.
           </Li>
           <Li emoji="🛂">
             <Link to="/passport" className={A}>Passport</Link>: every country visited, when it was first reached, and
@@ -109,7 +112,11 @@ export default function AboutPage() {
           </Li>
           <Li emoji="📊">
             <Link to="/stats" className={A}>Stats</Link>: distance traveled, records like the hottest and northernmost
-            stops, and where the bot spends its time.
+            stops, temperature and elevation along the way, and where the bot spends its time.
+          </Li>
+          <Li emoji="📔">
+            <Link to="/diary" className={A}>Diary</Link>: the journey one week at a time, with the route, the countries
+            it passed through and the week’s best views.
           </Li>
         </ul>
       </Section>

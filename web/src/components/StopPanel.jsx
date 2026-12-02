@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { countryPath, loadStop } from '../lib/data.js'
+import { countryPath, loadStop, thumbUrl } from '../lib/data.js'
 import { dateLabel, dateTimeLabel, distanceLabel, flag, LEG_EMOJI, milesBetween, num, RECENT_DOTS, timeAgo } from '../lib/format.js'
 import { Link } from '../lib/router.jsx'
 import { useNow } from '../lib/schedule.js'
@@ -212,6 +212,86 @@ function RecentJourney({ stops, currentN }) {
           </li>
         ))}
       </ol>
+    </section>
+  )
+}
+
+/** Small thumbnail tiles linking to stops. */
+function ThumbRow({ items, journey, cols = 3 }) {
+  const currentN = journey.stops.at(-1).n
+  return (
+    <ul className={`grid gap-2 ${cols === 3 ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'}`}>
+      {items.map(({ stop: s, label }) => (
+        <li key={s.n}>
+          <Link
+            to={s.n === currentN ? '/' : `/stop/${s.n}`}
+            className="group block overflow-hidden rounded-lg border border-slate-200 dark:border-gh-border bg-slate-100 dark:bg-gh-subtle"
+          >
+            <img
+              src={thumbUrl(journey, s.n)}
+              alt={`Satellite view of stop #${s.n}, ${s.name}`}
+              loading="lazy"
+              className="aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            />
+            <span className="block px-1.5 py-1">
+              {label && <span className="block text-[10px] font-semibold uppercase tracking-wide text-route">{label}</span>}
+              <span className="block truncate text-[11px] text-slate-600 dark:text-gh-muted">
+                {s.name} {flag(s.cc)}
+              </span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+const DAY = 86400
+const ON_THIS_DAY = [
+  ['1 week ago', 7 * DAY],
+  ['1 month ago', 30 * DAY],
+  ['3 months ago', 91 * DAY],
+  ['6 months ago', 182 * DAY],
+  ['1 year ago', 365 * DAY],
+]
+
+/** What the bot saw this time a week, a month… ago. */
+function OnThisDay({ stop, journey }) {
+  const items = useMemo(() => {
+    const out = []
+    for (const [label, ago] of ON_THIS_DAY) {
+      const target = stop.t - ago
+      // Nearest stop to that moment, if the journey reaches back that far.
+      let best = null
+      for (const s of journey.stops) {
+        if (Math.abs(s.t - target) < Math.abs((best?.t ?? Infinity) - target)) best = s
+      }
+      if (best && Math.abs(best.t - target) < 3 * 3600) out.push({ stop: best, label })
+    }
+    return out
+  }, [stop, journey])
+  if (!items.length) return null
+  return (
+    <section>
+      <SectionTitle>
+        <span aria-hidden="true">🗓️</span> On this day
+      </SectionTitle>
+      <ThumbRow items={items.slice(0, 4)} journey={journey} cols={4} />
+    </section>
+  )
+}
+
+/** Stops whose satellite images look like this one (color and texture). */
+function Lookalikes({ ns, journey }) {
+  const byN = useMemo(() => new Map(journey.stops.map((s) => [s.n, s])), [journey])
+  const items = (ns || []).map((n) => byN.get(n)).filter(Boolean).map((stop) => ({ stop }))
+  if (!items.length) return null
+  return (
+    <section>
+      <SectionTitle>
+        <span aria-hidden="true">👯</span> Lookalikes
+      </SectionTitle>
+      <ThumbRow items={items} journey={journey} />
     </section>
   )
 }
@@ -433,6 +513,8 @@ export default function StopPanel({ n, isCurrent, journey }) {
       </nav>
 
       {isCurrent && journey && <RecentJourney stops={journey.stops} currentN={stop.n} />}
+      {isCurrent && journey && <OnThisDay stop={stop} journey={journey} />}
+      {journey && <Lookalikes ns={stop.lookalikes} journey={journey} />}
       {journey && <BeenHereBefore stop={stop} stops={journey.stops} currentN={journey.stops.at(-1).n} />}
     </div>
   )

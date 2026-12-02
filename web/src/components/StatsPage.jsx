@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { countryPath, loadStats } from '../lib/data.js'
 import { dateLabel, flag, num } from '../lib/format.js'
 import { Link } from '../lib/router.jsx'
+import LineChart from './LineChart.jsx'
 
 const CARD = 'rounded-xl border border-slate-200 dark:border-gh-border bg-white dark:bg-gh-surface'
 
@@ -64,6 +65,69 @@ function Bars({ rows, currentN, link }) {
         )
       })}
     </ul>
+  )
+}
+
+const fmtTemp = (v) => `${num(v)}°F`.replace('-', '−')
+const fmtFt = (v) => `${num(v)} ft`.replace('-', '−')
+
+/** Temperature and elevation along the journey: two charts, one scale each. */
+function WeatherCharts({ weather, journey }) {
+  const byN = new Map(journey.stops.map((x) => [x.n, x]))
+  const rows = weather.filter(([n]) => byN.has(n))
+  const temps = rows.map(([n, t, f]) => ({ t, y: f, stop: byN.get(n) }))
+  const elevs = rows.filter((r) => r[3] != null).map(([n, t, , e]) => ({ t, y: e, stop: byN.get(n) }))
+  const currentN = journey.stops.at(-1).n
+  const recent = rows.slice(-100).reverse()
+  return (
+    <section className="space-y-4">
+      <H2 emoji="🌡️">Weather along the way</H2>
+      <div className={`${CARD} p-4`}>
+        <h3 className="mb-2 text-sm font-semibold">Temperature at each stop (°F)</h3>
+        <LineChart
+          points={temps}
+          format={fmtTemp}
+          label="Temperature at each stop over time"
+          refLine={{ value: 32, label: 'Freezing, 32°F' }}
+          currentN={currentN}
+        />
+      </div>
+      {elevs.length > 1 && (
+        <div className={`${CARD} p-4`}>
+          <h3 className="mb-2 text-sm font-semibold">Elevation at each stop (ft)</h3>
+          <LineChart points={elevs} format={fmtFt} label="Elevation at each stop over time" currentN={currentN} />
+        </div>
+      )}
+      <details className="text-sm">
+        <summary className="cursor-pointer text-slate-500 dark:text-gh-muted hover:text-slate-900 dark:hover:text-slate-100">
+          Show as a table{rows.length > 100 ? ' (latest 100 stops)' : ''}
+        </summary>
+        <div className="mt-2 max-h-80 overflow-auto rounded-lg border border-slate-200 dark:border-gh-border">
+          <table className="w-full text-xs">
+            <thead className="sticky top-0 bg-slate-50 dark:bg-gh-subtle text-left">
+              <tr>
+                <th className="px-2 py-1.5">Stop</th>
+                <th className="px-2 py-1.5">When</th>
+                <th className="px-2 py-1.5 text-right">Temp</th>
+                <th className="px-2 py-1.5 text-right">Elevation</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recent.map(([n, t, f, e]) => (
+                <tr key={n} className="border-t border-slate-100 dark:border-gh-border">
+                  <td className="px-2 py-1">
+                    <StopRef s={{ ...byN.get(n), n }} currentN={currentN} />
+                  </td>
+                  <td className="px-2 py-1 text-slate-500 dark:text-gh-muted">{dateLabel(t)}</td>
+                  <td className="px-2 py-1 text-right tabular-nums">{fmtTemp(f)}</td>
+                  <td className="px-2 py-1 text-right tabular-nums">{e == null ? '—' : fmtFt(e)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
   )
 }
 
@@ -178,6 +242,8 @@ export default function StatsPage({ journey }) {
           </p>
         )}
       </section>
+
+      {s.weather?.length > 1 && <WeatherCharts weather={s.weather} journey={journey} />}
 
       <section className="grid gap-8 md:grid-cols-2">
         <div className="space-y-3">

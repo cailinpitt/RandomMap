@@ -110,6 +110,14 @@ const main = async () => {
     image: ogImage,
   })
 
+  pages.push({
+    file: 'diary.html',
+    url: `${SITE}/diary`,
+    title: 'Diary · RandomMap',
+    description: 'The RandomMap journey one week at a time: the route, the countries it passed through, first visits, weather and the best satellite views of each week.',
+    image: ogImage,
+  })
+
   // Country pages: every visited country, and the ones not reached yet.
   const byCountry = new Map()
   for (const s of stops) if (s.cc) (byCountry.get(s.cc) || byCountry.set(s.cc, []).get(s.cc)).push(s)

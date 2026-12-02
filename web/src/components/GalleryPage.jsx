@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from 'react'
 import { loadPassport, loadVideos } from '../lib/data.js'
 import { dateLabel, flag, num } from '../lib/format.js'
 import { Link } from '../lib/router.jsx'
+import ColorMosaic from './ColorMosaic.jsx'
 import StopGrid from './StopGrid.jsx'
 
 const CONTINENTS = ['Africa', 'Asia', 'Europe', 'North America', 'South America', 'Oceania', 'Antarctica']
 const TABS = {
   stops: { emoji: '🛰️', label: 'Stops' },
   videos: { emoji: '🎬', label: 'Videos' },
+  colors: { emoji: '🎨', label: 'Colors' },
 }
 const VIDEO_KINDS = {
   all: 'All videos',
@@ -162,6 +164,7 @@ const fromHash = () => {
   if (h === 'then-and-now') return { tab: 'videos', kind: 'thennow' }
   if (h === 'zoom-ins') return { tab: 'videos', kind: 'zoom' }
   if (h === 'videos') return { tab: 'videos', kind: 'all' }
+  if (h === 'colors') return { tab: 'colors', kind: 'all' }
   return { tab: 'stops', kind: 'all' }
 }
 const HASH = { all: 'videos', thennow: 'then-and-now', zoom: 'zoom-ins' }
@@ -170,7 +173,8 @@ export default function GalleryPage({ journey }) {
   const [{ tab, kind }, setView] = useState(fromHash)
   const show = (next) => {
     setView(next)
-    history.replaceState(null, '', next.tab === 'stops' ? location.pathname : `#${HASH[next.kind]}`)
+    const hash = next.tab === 'videos' ? `#${HASH[next.kind]}` : next.tab === 'colors' ? '#colors' : ''
+    history.replaceState(null, '', location.pathname + hash)
   }
 
   return (
@@ -199,7 +203,9 @@ export default function GalleryPage({ journey }) {
           </button>
         ))}
       </div>
-      {tab === 'stops' ? <StopsTab journey={journey} /> : <VideosTab kind={kind} setKind={(k) => show({ tab, kind: k })} />}
+      {tab === 'stops' && <StopsTab journey={journey} />}
+      {tab === 'videos' && <VideosTab kind={kind} setKind={(k) => show({ tab, kind: k })} />}
+      {tab === 'colors' && <ColorMosaic journey={journey} />}
     </main>
   )
 }

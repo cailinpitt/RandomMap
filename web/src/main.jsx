@@ -11,6 +11,7 @@ import './index.css'
 // library.
 const AboutPage = lazy(() => import('./components/AboutPage.jsx'))
 const CountryPage = lazy(() => import('./components/CountryPage.jsx'))
+const DiaryPage = lazy(() => import('./components/DiaryPage.jsx'))
 const GalleryPage = lazy(() => import('./components/GalleryPage.jsx'))
 const MapLayout = lazy(() => import('./components/MapLayout.jsx'))
 const PassportPage = lazy(() => import('./components/PassportPage.jsx'))
@@ -21,6 +22,7 @@ const TITLES = {
   '/about': 'About · RandomMap',
   '/gallery': 'Gallery · RandomMap',
   '/stats': 'Stats · RandomMap',
+  '/diary': 'Diary · RandomMap',
 }
 
 const Loading = ({ what = 'the journey' }) => (
@@ -60,6 +62,7 @@ function App() {
   else if (path === '/passport') page = <PassportPage />
   else if (path === '/gallery') page = <GalleryPage journey={journey} />
   else if (path === '/stats') page = <StatsPage journey={journey} />
+  else if (path === '/diary') page = <DiaryPage journey={journey} />
   else if (countryMatch) page = <CountryPage journey={journey} slug={countryMatch[1]} />
   else if (path === '/' || stopMatch) page = <MapLayout journey={journey} n={stopMatch ? +stopMatch[1] : null} />
   else

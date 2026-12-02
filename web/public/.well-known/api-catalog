@@ -59,6 +59,24 @@
           "type": "text/markdown"
         }
       ]
+    },
+    {
+      "anchor": "https://data.randommap.fyi/data/diary.json",
+      "service-desc": [
+        {
+          "href": "https://randommap.fyi/llms-full.txt",
+          "type": "text/markdown"
+        }
+      ]
+    },
+    {
+      "anchor": "https://data.randommap.fyi/data/colors.json",
+      "service-desc": [
+        {
+          "href": "https://randommap.fyi/llms-full.txt",
+          "type": "text/markdown"
+        }
+      ]
     }
   ]
 }

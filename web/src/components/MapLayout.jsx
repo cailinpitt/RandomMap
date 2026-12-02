@@ -50,10 +50,43 @@ function useNearMe(stops) {
   return { ...state, locate, clear: () => setState({ status: 'idle' }) }
 }
 
+/** A boolean remembered in localStorage. */
+function useStoredToggle(key, initial) {
+  const [on, setOn] = useState(() => {
+    const v = localStorage.getItem(key)
+    return v === null ? initial : v === '1'
+  })
+  const toggle = () =>
+    setOn((v) => {
+      localStorage.setItem(key, v ? '0' : '1')
+      return !v
+    })
+  return [on, toggle]
+}
+
+function MapToggle({ on, onClick, emoji, label }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={on}
+      aria-label={label}
+      title={label}
+      className={`grid h-[30px] w-[30px] place-items-center text-base transition-colors ${
+        on ? 'bg-slate-100 dark:bg-gh-subtle' : 'opacity-60 hover:opacity-100'
+      }`}
+    >
+      <span aria-hidden="true">{emoji}</span>
+    </button>
+  )
+}
+
 /** The map plus its floating controls (near-me button and its note). */
 function MapArea({ journey, selected, padding, near, cooperative, toastLeft, pillRight = 10 }) {
   const current = journey.stops.at(-1)
   const replay = useReplay()
+  const [globe, toggleGlobe] = useStoredToggle('mapGlobe', false)
+  const [night, toggleNight] = useStoredToggle('mapNight', true)
   const surprise = () => {
     const pool = journey.stops.filter((s) => s.n !== selected.n)
     const pick = pool[Math.floor(Math.random() * pool.length)]
@@ -68,9 +101,18 @@ function MapArea({ journey, selected, padding, near, cooperative, toastLeft, pil
         nearMe={near.nearMe}
         cooperative={cooperative}
         replay={replay.replay}
+        globe={globe}
+        night={night}
         onSelect={(sn) => navigate(sn === current.n ? '/' : `/stop/${sn}`)}
       />
       <NextStop latestT={current.t} className="absolute top-[10px] z-10" style={{ right: pillRight }} />
+      <div
+        className="absolute top-[52px] z-10 flex flex-col divide-y divide-slate-200 dark:divide-gh-border overflow-hidden rounded-lg border border-slate-200 dark:border-gh-border bg-white dark:bg-gh-surface shadow-sm"
+        style={{ right: pillRight }}
+      >
+        <MapToggle on={globe} onClick={toggleGlobe} emoji="🌐" label={globe ? 'Show a flat map' : 'Show a globe'} />
+        <MapToggle on={night} onClick={toggleNight} emoji="🌗" label={night ? 'Hide day and night' : 'Show day and night'} />
+      </div>
       <button
         type="button"
         onClick={near.locate}
