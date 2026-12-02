@@ -24,17 +24,6 @@ function Section({ emoji, title, children }) {
   )
 }
 
-function Li({ emoji, children }) {
-  return (
-    <li className="flex gap-2.5">
-      <span className="w-5 shrink-0 text-center" aria-hidden="true">
-        {emoji}
-      </span>
-      <span>{children}</span>
-    </li>
-  )
-}
-
 export default function AboutPage() {
   const [totals, setTotals] = useState(null)
   useEffect(() => {
@@ -45,105 +34,77 @@ export default function AboutPage() {
     <main className="mx-auto max-w-2xl px-4 py-8 space-y-8">
       <header className="space-y-3">
         <h1 className="text-2xl font-bold tracking-tight">
-          <span aria-hidden="true">🗺️</span> About RandomMap
+          <span aria-hidden="true">🗺️</span> About
         </h1>
         <p className="text-[15px] leading-relaxed text-slate-700 dark:text-slate-300">
-          RandomMap is a bot that wanders the Earth. Every hour it moves to a new spot and posts what it sees from above
-          to <Ext href="https://bsky.app/profile/randommap.fyi">@randommap.fyi</Ext> on Bluesky. This site follows the
-          whole journey: where it is right now, every stop it has made, and a passport of the countries it has
-          visited.
+          RandomMap is a little bot that wanders around the planet. Once an hour it picks a new spot, grabs the view from
+          above, and posts it to <Ext href="https://bsky.app/profile/randommap.fyi">@randommap.fyi</Ext> on Bluesky.
+          This site keeps track of everywhere it’s been.
         </p>
         {totals && (
-          <p className="text-sm text-slate-500 dark:text-gh-muted">
-            So far: {num(totals.stops)} stops in {totals.countries} of {totals.ofCountries} countries and territories.
+          <p className="text-[15px] text-slate-700 dark:text-slate-300">
+            So far it’s made {num(totals.stops)} stops in {totals.countries} countries.
           </p>
         )}
       </header>
 
-      <Section emoji="🧭" title="How it travels">
+      <Section emoji="🧭" title="How it gets around">
         <p>
-          The bot doesn’t teleport at random. Most hours it walks on 50–280 miles from its last stop, roughly keeping
-          its heading, so over days it follows coastlines, crosses deserts and drifts across continents. About one stop
-          in eight, it catches a flight somewhere new, and very rarely it makes a special stop at a famous landmark or
-          the exact opposite side of the planet.
+          It started out teleporting somewhere random every hour, which was fun but never felt like it was going
+          anywhere. Now it actually travels. Most hours it heads another 50 to 280 miles in roughly the same direction,
+          so you can watch it follow a coastline or slowly make its way across a desert. Every so often it catches a
+          flight somewhere new, and once in a while it detours to a famous landmark or jumps to the exact opposite side
+          of the world.
         </p>
         <p>
-          Spots are picked on real land, weighted by area, so every country and island can come up. Before posting,
-          the bot scores the satellite image for detail and skips anything too plain: open ocean, cloud, ice, or a
-          blank “no imagery” tile.
-        </p>
-      </Section>
-
-      <Section emoji="📸" title="What each post shows">
-        <ul className="space-y-1.5">
-          <Li emoji="🛰️">A satellite view, the same view with roads and place names, and a map showing where on Earth it is.</Li>
-          <Li emoji="🚶">A street-level photo, when one exists within a couple of miles.</Li>
-          <Li emoji="📍">Where it is: “Somewhere 12 mi NW of Kovel, Ukraine”, named after the nearest real town.</Li>
-          <Li emoji="🕓">The local time, sunrise or sunset, weather and elevation there.</Li>
-          <Li emoji="📖">A link to the nearest Wikipedia article, or the nearest town’s.</Li>
-          <Li emoji="🎬">Now and then, a video zooming in from orbit down to the spot.</Li>
-          <Li emoji="🕰️">When a place has visibly changed over the years, a “then and now” fade between old and new imagery.</Li>
-          <Li emoji="🆕">Milestones like a first visit to a country, and a weekly recap every Sunday.</Li>
-        </ul>
-      </Section>
-
-      <Section emoji="🧳" title="On this site">
-        <ul className="space-y-1.5">
-          <Li emoji="📍">
-            <Link to="/" className={A}>Journey</Link>: the current stop, the recent route, and a countdown to the next
-            one. Tap any dot to open that stop, use <strong>Near me</strong> to find the closest stop to you (your
-            location never leaves your device), <strong>Surprise me</strong> for a random one, or{' '}
-            <strong>Replay</strong> to watch the journey play back. 🌗 shades where it’s night right now, and 🌐 turns
-            the map into a globe.
-          </Li>
-          <Li emoji="🗂️">
-            Every stop has its own page at <code>/stop/&lt;number&gt;</code>, with all of its images and videos and
-            the other times the bot passed nearby. On a keyboard, ← and → step through the journey.
-          </Li>
-          <Li emoji="🖼️">
-            <Link to="/gallery" className={A}>Gallery</Link>: every stop from above, filtered by continent or country;
-            every zoom-in and <Link to="/gallery#then-and-now" className={A}>then-and-now</Link> video; and a{' '}
-            <Link to="/gallery#colors" className={A}>color mosaic</Link> of the whole journey. Each stop also lists its
-            lookalikes: stops elsewhere whose imagery has the same colors and texture.
-          </Li>
-          <Li emoji="🛂">
-            <Link to="/passport" className={A}>Passport</Link>: every country visited, when it was first reached, and
-            the ones still to go. Each country has a page with all of its stops.
-          </Li>
-          <Li emoji="📊">
-            <Link to="/stats" className={A}>Stats</Link>: distance traveled, records like the hottest and northernmost
-            stops, temperature and elevation along the way, and where the bot spends its time.
-          </Li>
-          <Li emoji="📔">
-            <Link to="/diary" className={A}>Diary</Link>: the journey one week at a time, with the route, the countries
-            it passed through and the week’s best views.
-          </Li>
-        </ul>
-      </Section>
-
-      <Section emoji="🧪" title="Open data">
-        <p>
-          Everything the site shows is published as JSON with no key needed, under{' '}
-          <Ext href="https://data.randommap.fyi/data/journey.json">data.randommap.fyi</Ext>: the full journey, one file per
-          stop, the passport, stats and videos. It updates a few minutes after each post. See{' '}
-          <Ext href="/llms.txt">llms.txt</Ext> for a guide and <Ext href="/llms-full.txt">llms-full.txt</Ext> for the
-          formats. If you build something with it, a credit is appreciated.
+          It only lands on land, and if the picture is boring (all ocean, clouds, or a blank tile) it tries somewhere
+          else.
         </p>
       </Section>
 
-      <Section emoji="🙏" title="Credits">
+      <Section emoji="📸" title="What’s in a post">
         <p>
-          Aerial imagery from Google Maps; historical imagery from Esri World Imagery Wayback (Esri, Vantor, Earthstar
-          Geographics). Map tiles by <Ext href="https://openfreemap.org">OpenFreeMap</Ext> with data ©{' '}
+          Each post has the satellite view, the same view with labels, and a map showing where in the world it is, plus
+          a street photo if there’s one nearby. It names the closest town (“Somewhere 12 mi NW of Kovel, Ukraine”),
+          gives the local time and weather, and links a nearby Wikipedia article.
+        </p>
+        <p>
+          Sometimes there’s a video zooming in from space, or a then-and-now fade if the place has changed a lot over
+          the years. On Sundays it posts a recap of the week.
+        </p>
+      </Section>
+
+      <Section emoji="🧳" title="Poking around">
+        <p>
+          Click any dot on the <Link to="/" className={A}>map</Link> to see that stop, or hit Near me to find the one
+          closest to you (your location never leaves your device). The <Link to="/gallery" className={A}>gallery</Link>,{' '}
+          <Link to="/passport" className={A}>passport</Link>, <Link to="/stats" className={A}>stats</Link> and{' '}
+          <Link to="/diary" className={A}>diary</Link> are all up top. If you find a stop you like, scroll down to its
+          lookalikes: spots on the other side of the world that look almost the same from above.
+        </p>
+      </Section>
+
+      <Section emoji="🧪" title="The data">
+        <p>
+          All of it is public JSON at{' '}
+          <Ext href="https://data.randommap.fyi/data/journey.json">data.randommap.fyi</Ext>, no key needed, and it
+          updates a few minutes after each post. The format is written up in <Ext href="/llms-full.txt">llms-full.txt</Ext>.
+          If you make something with it, I’d love to see it.
+        </p>
+      </Section>
+
+      <Section emoji="🙏" title="Thanks">
+        <p>
+          The idea came from Google’s Earth View extension for Chrome, and the first version was written during a
+          five-hour layover. The code is on <Ext href="https://github.com/cailinpitt/RandomMap">GitHub</Ext>.
+        </p>
+        <p className="text-sm text-slate-500 dark:text-gh-muted">
+          Imagery from Google Maps and Esri World Imagery Wayback (Esri, Vantor, Earthstar Geographics). Map tiles from{' '}
+          <Ext href="https://openfreemap.org">OpenFreeMap</Ext>, map data ©{' '}
           <Ext href="https://www.openstreetmap.org/copyright">OpenStreetMap</Ext> contributors. Country shapes from{' '}
-          <Ext href="https://www.naturalearthdata.com">Natural Earth</Ext>; town names from{' '}
-          <Ext href="https://www.geonames.org">GeoNames</Ext> (CC BY 4.0); weather from{' '}
-          <Ext href="https://open-meteo.com">Open-Meteo</Ext>; articles from Wikipedia.
-        </p>
-        <p>
-          The bot and this site are open source on{' '}
-          <Ext href="https://github.com/cailinpitt/RandomMap">GitHub</Ext>. Inspired by the Earth View extension for
-          Chrome, and started during a five-hour layover.
+          <Ext href="https://www.naturalearthdata.com">Natural Earth</Ext>, town names from{' '}
+          <Ext href="https://www.geonames.org">GeoNames</Ext> (CC BY 4.0), weather from{' '}
+          <Ext href="https://open-meteo.com">Open-Meteo</Ext>, and articles from Wikipedia.
         </p>
       </Section>
     </main>

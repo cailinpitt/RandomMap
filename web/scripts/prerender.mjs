@@ -91,7 +91,7 @@ const main = async () => {
     file: 'about.html',
     url: `${SITE}/about`,
     title: 'About · RandomMap',
-    description: 'How the RandomMap bot travels the Earth, what each hourly post shows, and where the imagery and data come from.',
+    description: 'A little bot that wanders the planet, posting the view from above once an hour. How it gets around, what’s in a post, and where the data comes from.',
     image: ogImage,
   })
 
