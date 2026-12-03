@@ -1,3 +1,6 @@
+import { useEffect, useRef, useState } from 'react'
+import { num } from '../lib/format.js'
+import { Link } from '../lib/router.jsx'
 import { nextStopStatus, useNow } from '../lib/schedule.js'
 
 const mmss = (ms) => {
@@ -5,26 +8,53 @@ const mmss = (ms) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-/** Small pill: "⏳ Next stop in 18:04", or "🛬 Next stop arriving…". */
-export default function NextStop({ latestT, className = '', style }) {
+const FRESH_MS = 5 * 60 * 1000
+
+/**
+ * Header chip: "⏳ Next stop in 18:04", then "🛬 Arriving…" until it shows
+ * up, then "✨ New stop" for a few minutes if it arrived while the page was
+ * open. Links to the journey. Phones get the short form.
+ */
+export default function NextStop({ latest }) {
   const now = useNow(1000)
-  const status = nextStopStatus(latestT, now)
+  const status = nextStopStatus(latest.t, now)
+
+  // Remember when a stop arrives after the page loaded.
+  const firstN = useRef(latest.n)
+  const [arrivedAt, setArrivedAt] = useState(null)
+  useEffect(() => {
+    if (latest.n !== firstN.current) setArrivedAt(Date.now())
+  }, [latest.n])
+  const fresh = arrivedAt && now - arrivedAt < FRESH_MS
+
+  let icon, long, short
+  if (fresh) {
+    icon = '✨'
+    long = <>New stop: <span className="font-semibold">#{num(latest.n)}</span></>
+    short = 'New stop'
+  } else if (status.arriving) {
+    icon = '🛬'
+    long = 'Next stop arriving…'
+    short = 'Arriving…'
+  } else {
+    const t = <span className="font-semibold tabular-nums">{mmss(status.ms)}</span>
+    icon = '⏳'
+    long = <>Next stop in {t}</>
+    short = t
+  }
+
   return (
-    <div
-      className={`rounded-lg border border-slate-200 dark:border-gh-border bg-white/95 dark:bg-gh-surface/95 px-2.5 py-1.5 text-sm shadow-sm backdrop-blur ${className}`}
-      style={style}
+    <Link
+      to="/"
       title="The bot posts a new stop every hour, at 45 minutes past"
+      className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs transition-colors ${
+        fresh
+          ? 'border-route/40 bg-route/10 text-route'
+          : 'border-slate-200 dark:border-gh-border text-slate-600 dark:text-gh-muted hover:border-slate-400 dark:hover:border-slate-500'
+      }`}
     >
-      {status.arriving ? (
-        <span>
-          <span aria-hidden="true">🛬</span> Next stop arriving…
-        </span>
-      ) : (
-        <span>
-          <span aria-hidden="true">⏳</span> Next stop in{' '}
-          <span className="font-semibold tabular-nums">{mmss(status.ms)}</span>
-        </span>
-      )}
-    </div>
+      <span aria-hidden="true">{icon}</span> <span className="sm:hidden">{short}</span>
+      <span className="max-sm:hidden">{long}</span>
+    </Link>
   )
 }

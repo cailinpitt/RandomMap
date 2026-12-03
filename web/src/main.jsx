@@ -75,7 +75,7 @@ function App() {
 
   return (
     <>
-      <Header path={path} totals={journey?.totals} />
+      <Header path={path} totals={journey?.totals} latest={journey?.stops.at(-1)} />
       <Suspense fallback={<Loading what="the page" />}>{page}</Suspense>
     </>
   )

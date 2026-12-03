@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { num } from '../lib/format.js'
 import { Link } from '../lib/router.jsx'
 import { setDark, useDark } from '../lib/theme.js'
+import NextStop from './NextStop.jsx'
 
 const ITEM = 'rounded-lg px-2 lg:px-2.5 py-1.5 text-sm font-medium transition-colors'
 const IDLE = 'text-slate-600 hover:text-slate-900 dark:text-gh-muted dark:hover:text-slate-100'
@@ -91,21 +92,22 @@ function MoreMenu({ path }) {
   )
 }
 
-export default function Header({ path, totals }) {
+export default function Header({ path, totals, latest }) {
   const dark = useDark()
   return (
     <header className="relative z-30 h-14 border-b border-slate-200 dark:border-gh-border bg-white dark:bg-gh-surface">
       <div className="flex h-full items-center justify-between gap-2 px-3 sm:gap-3 sm:px-4">
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <Link
             to="/"
             className="flex shrink-0 items-center gap-1.5 sm:gap-2 text-base sm:text-lg font-bold tracking-tight hover:opacity-80 transition-opacity"
             aria-label="RandomMap home"
           >
             <span aria-hidden="true">🗺️</span>
-            {/* Too narrow for the name next to five buttons below ~350px. */}
-            <span className="max-[349px]:hidden">RandomMap</span>
+            {/* Too narrow for the name next to the countdown and buttons on small phones. */}
+            <span className="max-[419px]:hidden">RandomMap</span>
           </Link>
+          {latest && <NextStop latest={latest} />}
           {totals && (
             <span className="hidden xl:inline text-xs text-slate-500 dark:text-gh-muted">
               {num(totals.stops)} stops · {totals.countries} of {totals.ofCountries} countries

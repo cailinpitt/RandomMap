@@ -3,6 +3,7 @@ import { countryPath, loadStop, thumbUrl } from '../lib/data.js'
 import { dateLabel, dateTimeLabel, distanceLabel, flag, LEG_EMOJI, milesBetween, num, RECENT_DOTS, timeAgo } from '../lib/format.js'
 import { Link } from '../lib/router.jsx'
 import { useNow } from '../lib/schedule.js'
+import Lightbox from './Lightbox.jsx'
 
 const IMAGE_TABS = {
   satellite: { emoji: '🛰️', label: 'Satellite' },
@@ -77,8 +78,12 @@ function SectionTitle({ children }) {
 
 function ImageViewer({ images }) {
   const [active, setActive] = useState(0)
+  const [open, setOpen] = useState(false)
   const touch = useRef(null)
-  useEffect(() => setActive(0), [images])
+  useEffect(() => {
+    setActive(0)
+    setOpen(false)
+  }, [images])
   if (!images?.length) {
     return (
       <div className="aspect-square rounded-xl border border-dashed border-slate-300 dark:border-gh-border grid place-items-center text-sm text-slate-400">
@@ -107,9 +112,15 @@ function ImageViewer({ images }) {
         href={img.full}
         target="_blank"
         rel="noreferrer"
-        className="relative block"
+        className="relative block cursor-zoom-in"
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
+        onClick={(e) => {
+          // Cmd/Ctrl/middle-click still open a new tab.
+          if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+          e.preventDefault()
+          setOpen(true)
+        }}
       >
         <img
           key={img.full}
@@ -148,6 +159,18 @@ function ImageViewer({ images }) {
             )
           })}
         </div>
+      )}
+      {open && (
+        <Lightbox
+          images={images}
+          index={Math.min(active, images.length - 1)}
+          onIndex={setActive}
+          onClose={() => setOpen(false)}
+          labels={images.map((im) => {
+            const tab = IMAGE_TABS[im.kind]
+            return tab ? `${tab.emoji} ${tab.label}` : ''
+          })}
+        />
       )}
     </div>
   )

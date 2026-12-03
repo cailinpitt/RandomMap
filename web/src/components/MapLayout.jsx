@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { distanceLabel, milesBetween } from '../lib/format.js'
 import { navigate } from '../lib/router.jsx'
 import { useMediaQuery } from '../lib/theme.js'
 import JourneyMap from './JourneyMap.jsx'
-import NextStop from './NextStop.jsx'
 import ReplayControl, { useReplay } from './Replay.jsx'
 import StopPanel from './StopPanel.jsx'
 
@@ -50,6 +49,25 @@ function useNearMe(stops) {
   return { ...state, locate, clear: () => setState({ status: 'idle' }) }
 }
 
+/**
+ * A new stop that arrived while you were looking at an older one: offer to
+ * jump to it. (On the home page the map just moves there.)
+ */
+function useArrival(current, selected) {
+  const seen = useRef(current.n)
+  const [arrival, setArrival] = useState(null)
+  useEffect(() => {
+    if (current.n === seen.current) return
+    seen.current = current.n
+    setArrival(selected.n === current.n ? null : current)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current.n])
+  useEffect(() => {
+    if (arrival && selected.n === arrival.n) setArrival(null)
+  }, [selected.n, arrival])
+  return [arrival, () => setArrival(null)]
+}
+
 /** A boolean remembered in localStorage. */
 function useStoredToggle(key, initial) {
   const [on, setOn] = useState(() => {
@@ -87,6 +105,7 @@ function MapArea({ journey, selected, padding, near, cooperative, toastLeft, pil
   const replay = useReplay()
   const [globe, toggleGlobe] = useStoredToggle('mapGlobe', false)
   const [night, toggleNight] = useStoredToggle('mapNight', true)
+  const [arrival, dismissArrival] = useArrival(current, selected)
   const surprise = () => {
     const pool = journey.stops.filter((s) => s.n !== selected.n)
     const pick = pool[Math.floor(Math.random() * pool.length)]
@@ -105,9 +124,8 @@ function MapArea({ journey, selected, padding, near, cooperative, toastLeft, pil
         night={night}
         onSelect={(sn) => navigate(sn === current.n ? '/' : `/stop/${sn}`)}
       />
-      <NextStop latestT={current.t} className="absolute top-[10px] z-10" style={{ right: pillRight }} />
       <div
-        className="absolute top-[52px] z-10 flex flex-col divide-y divide-slate-200 dark:divide-gh-border overflow-hidden rounded-lg border border-slate-200 dark:border-gh-border bg-white dark:bg-gh-surface shadow-sm"
+        className="absolute top-[10px] z-10 flex flex-col divide-y divide-slate-200 dark:divide-gh-border overflow-hidden rounded-lg border border-slate-200 dark:border-gh-border bg-white dark:bg-gh-surface shadow-sm"
         style={{ right: pillRight }}
       >
         <MapToggle on={globe} onClick={toggleGlobe} emoji="🌐" label={globe ? 'Show a flat map' : 'Show a globe'} />
@@ -133,6 +151,32 @@ function MapArea({ journey, selected, padding, near, cooperative, toastLeft, pil
       {/* Leave room on the right for the map's attribution button. */}
       <ReplayControl stops={journey.stops} state={replay} style={{ maxWidth: `calc(100% - ${pillRight + 50}px)`, width: replay.replay ? 360 : undefined }} />
 
+      {arrival && near.status === 'idle' && (
+        <div
+          className="absolute top-3 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-3 rounded-xl border border-slate-200 dark:border-gh-border bg-white/95 dark:bg-gh-surface/95 px-3.5 py-2 text-sm shadow-lg backdrop-blur"
+          style={{ left: toastLeft }}
+          role="status"
+        >
+          <span className="truncate">
+            <span aria-hidden="true">✨</span> New stop: <strong>{arrival.name}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="shrink-0 font-medium text-sky-700 dark:text-sky-400 hover:underline"
+          >
+            See it →
+          </button>
+          <button
+            type="button"
+            onClick={dismissArrival}
+            aria-label="Dismiss"
+            className="rounded px-1 text-slate-500 hover:text-slate-900 dark:text-gh-muted dark:hover:text-slate-100"
+          >
+            ✕
+          </button>
+        </div>
+      )}
       {(near.status === 'found' || near.status === 'error') && (
         <div
           className="absolute top-3 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-3 rounded-xl border border-slate-200 dark:border-gh-border bg-white/95 dark:bg-gh-surface/95 px-3.5 py-2 text-sm shadow-lg backdrop-blur"

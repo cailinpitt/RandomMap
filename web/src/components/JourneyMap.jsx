@@ -350,6 +350,12 @@ export default function JourneyMap({ stops, selected, onSelect, padding, nearMe,
     const add = () => {
       map.setProjection({ type: globeRef.current ? 'globe' : 'mercator' })
       if (!map.getSource('stops')) addLayers(map, stops, dark)
+      else {
+        // A new stop arrived: refresh the dots and lines in place.
+        map.getSource('stops').setData(pointFeatures(stops))
+        map.getSource('route')?.setData(routeFeatures(stops))
+        map.getSource('recent')?.setData(recentFeatures(stops))
+      }
       addNightLayer(map, dark, nightRef.current)
       if (!map.getSource('nearme')) {
         map.addSource('nearme', { type: 'geojson', data: nearMeLine(nearMeRef.current, stops) })
