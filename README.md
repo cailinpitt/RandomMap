@@ -73,6 +73,8 @@ Its data and media live in the `randommap-data` R2 bucket, served at `data.rando
 - `scripts/export-web.js` writes the journey JSON the site reads.
 - `scripts/publish-web.sh` runs both and uploads what changed; cron runs it after each post.
 
+The daily game, [randommap.fyi/daily](https://randommap.fyi/daily), has its own backend: a Cloudflare Worker and a D1 database in `worker/` (see [worker/README.md](worker/README.md)).
+
 For local development, `node scripts/export-web.js` writes data into `web/public/data`, then `cd web && npm run dev`.
 
 ## Backups

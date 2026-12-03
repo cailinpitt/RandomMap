@@ -19,7 +19,7 @@ const ROUTE_LEGS = 40
 const RECENT_COLORS = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#a855f7', '#475569', '#475569']
 
 // Points along the great circle from a to b, so flights draw as arcs.
-const greatCircle = (a, b, steps = 48) => {
+export const greatCircle = (a, b, steps = 48) => {
   const toRad = Math.PI / 180
   const [φ1, λ1, φ2, λ2] = [a.lat * toRad, a.lon * toRad, b.lat * toRad, b.lon * toRad]
   const d =

@@ -1,0 +1,25 @@
+# Daily "Guess where" game API for randommap.fyi. Setup: worker/README.md.
+name = "randommap-game"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Pick each day's puzzle just after midnight UTC.
+[triggers]
+crons = ["0 0 * * *"]
+
+[vars]
+DATA_BASE = "https://data.randommap.fyi"
+LAUNCH_DAY = "2026-12-04"
+ALLOWED_ORIGINS = "https://randommap.fyi,https://www.randommap.fyi,http://localhost:5179"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "randommap-game"
+database_id = "ec830766-4851-4c55-a6b2-f7631faa92ec"
+
+[[routes]]
+pattern = "api.randommap.fyi"
+custom_domain = true
+
+[observability]
+enabled = true

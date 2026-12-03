@@ -1,0 +1,18 @@
+{
+  "name": "randommap-game",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "deploy": "wrangler deploy",
+    "db:local": "wrangler d1 execute randommap-game --local --file=schema.sql",
+    "db:remote": "wrangler d1 execute randommap-game --remote --file=schema.sql",
+    "test": "node --test test/"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
+  },
+  "allowScripts": {
+    "workerd@1.20261201.1": true
+  }
+}

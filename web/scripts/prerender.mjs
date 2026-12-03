@@ -118,6 +118,14 @@ const main = async () => {
     image: ogImage,
   })
 
+  pages.push({
+    file: 'daily.html',
+    url: `${SITE}/daily`,
+    title: 'Guess where · RandomMap daily game',
+    description: 'A daily geography puzzle: one of the RandomMap bot’s past stops, seen from above. Five guesses on a map, a new hint after each miss, and a leaderboard.',
+    image: ogImage,
+  })
+
   // Country pages: every visited country, and the ones not reached yet.
   const byCountry = new Map()
   for (const s of stops) if (s.cc) (byCountry.get(s.cc) || byCountry.set(s.cc, []).get(s.cc)).push(s)

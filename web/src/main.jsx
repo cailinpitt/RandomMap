@@ -10,6 +10,7 @@ import './index.css'
 // Pages load on demand, so e.g. the About page doesn't download the map
 // library.
 const AboutPage = lazy(() => import('./components/AboutPage.jsx'))
+const DailyPage = lazy(() => import('./components/DailyPage.jsx'))
 const CountryPage = lazy(() => import('./components/CountryPage.jsx'))
 const DiaryPage = lazy(() => import('./components/DiaryPage.jsx'))
 const GalleryPage = lazy(() => import('./components/GalleryPage.jsx'))
@@ -23,6 +24,7 @@ const TITLES = {
   '/gallery': 'Gallery · RandomMap',
   '/stats': 'Stats · RandomMap',
   '/diary': 'Diary · RandomMap',
+  '/daily': 'Guess where · RandomMap daily game',
 }
 
 const Loading = ({ what = 'the journey' }) => (
@@ -58,6 +60,7 @@ function App() {
   let page
   if (error) page = <p className="p-8 text-center text-sm text-red-600">Couldn’t load the journey: {error}</p>
   else if (path === '/about') page = <AboutPage />
+  else if (path === '/daily' || path === '/daily/') page = <DailyPage />
   else if (!journey) page = <Loading />
   else if (path === '/passport') page = <PassportPage />
   else if (path === '/gallery') page = <GalleryPage journey={journey} />

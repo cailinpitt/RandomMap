@@ -25,6 +25,7 @@ The bot travels a continuous route: most hours it moves 50–280 miles on from i
 - [Stats](https://randommap.fyi/stats): the journey in numbers and records, with temperature and elevation charts.
 - [Diary](https://randommap.fyi/diary): one entry per week (Monday–Sunday, US Central), linkable as `/diary#2026-W49`.
 - [Color mosaic](https://randommap.fyi/gallery#colors): every stop as a square of its image's average color.
+- [Guess where](https://randommap.fyi/daily): a daily game. Everyone gets the same past stop's satellite view (new each midnight UTC) and has five map guesses, with a hint after each miss; there's a leaderboard.
 - [About](https://randommap.fyi/about): what the bot does and where the data comes from.
 
 ## Notes
