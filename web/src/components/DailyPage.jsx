@@ -426,6 +426,9 @@ export default function DailyPage() {
   const [sending, setSending] = useState(false)
   const [view, setView] = useState('satellite')
   const now = useNow(1000)
+  const resultsRef = useRef(null)
+  // Set when a guess finishes the game, so the results scroll into view.
+  const justFinished = useRef(false)
 
   const load = useCallback(() => {
     loadDaily()
@@ -452,6 +455,7 @@ export default function DailyPage() {
     setError(null)
     try {
       const next = await sendGuess(game.day, pending.lat, pending.lon)
+      justFinished.current = next.finished
       setGame(next)
       setPending(null)
     } catch (e) {
@@ -460,6 +464,13 @@ export default function DailyPage() {
       setSending(false)
     }
   }
+
+  useEffect(() => {
+    if (!game?.finished || !justFinished.current) return
+    justFinished.current = false
+    const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches
+    resultsRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
+  }, [game?.finished])
 
   if (!game)
     return (
@@ -476,7 +487,7 @@ export default function DailyPage() {
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
             🧭 Guess where <span className={MUTED}>#{game.number}</span>
           </h1>
-          <p className={`mt-1 text-sm ${MUTED}`}>
+          <p className={`mt-1 text-sm ${MUTED} ${game.finished ? 'hidden' : ''}`}>
             One of the bot’s past stops, seen from above. Click the map to guess where it is: you have{' '}
             {game.maxGuesses} tries, and each miss unlocks a hint. Within {num(game.solveMi)} miles solves it.
           </p>
@@ -486,13 +497,22 @@ export default function DailyPage() {
         </p>
       </div>
 
+      {/* Once finished, the results come first, so phones don't scroll past
+          everything to find them. */}
+      {game.finished && (
+        <div ref={resultsRef} className="mb-6 scroll-mt-4">
+          <Results game={game} />
+        </div>
+      )}
+
       {/* Phones: image, map, hints (so guessing doesn't mean scrolling past
-          the hints). Desktop: image and hints on the left, map on the right. */}
+          the hints); after the reveal the map moves above the image.
+          Desktop: image and hints on the left, map on the right. */}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <div className="lg:col-start-1 lg:row-start-1">
+        <div className={`lg:col-start-1 lg:row-start-1 ${game.finished ? 'max-lg:order-2' : ''}`}>
           <PuzzleImage game={game} view={view} setView={setView} />
         </div>
-        <div className="grid content-start gap-3 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <div className={`grid content-start gap-3 lg:col-start-2 lg:row-span-2 lg:row-start-1 ${game.finished ? 'max-lg:order-1' : ''}`}>
           <GuessMap game={game} pending={game.finished ? null : pending} onPick={game.finished ? null : setPending} />
           {!game.finished && (
             <div className="flex flex-wrap items-center gap-3">
@@ -504,16 +524,10 @@ export default function DailyPage() {
           )}
           <GuessList game={game} />
         </div>
-        <div className="lg:col-start-1 lg:row-start-2">
+        <div className="lg:col-start-1 lg:row-start-2 max-lg:order-3">
           <Hints game={game} onShowHybrid={() => setView('hybrid')} />
         </div>
       </div>
-
-      {game.finished && (
-        <div className="mt-6">
-          <Results game={game} />
-        </div>
-      )}
     </main>
   )
 }
