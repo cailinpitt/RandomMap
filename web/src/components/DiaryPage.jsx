@@ -21,7 +21,7 @@ const weekRange = (w) => `${shortDate(w.first.t)} – ${shortDate(w.last.t)}, ${
 const story = (w, ongoing) => {
   const out = []
   const when = ongoing ? 'So far this week' : 'This week'
-  const newOnes = w.newCountries.map((c) => c.name)
+  const newOnes = [...w.newCountries.map((c) => c.name), ...(w.newStates || []).map((s) => s.name)]
   if (!w.journey) {
     out.push(
       `${when} the bot jumped to ${num(w.stops)} random spots in ${w.countries.length} countries across ${list(w.continents)}, starting ${near(w.first)} and ending ${near(w.last)}.`

@@ -425,6 +425,15 @@ export default function StopPanel({ n, isCurrent, journey }) {
 
   const { headline, lines, flavor } = parsePost(stop.text, stop.links)
   const title = headline || stop.name
+  // First-visit milestones the post itself doesn't carry (posted before the
+  // bot announced them).
+  const firsts = []
+  if (stop.firstVisit?.country && !/First visit to /.test(stop.text || '')) firsts.push(stop.country)
+  if (stop.firstVisit?.state && !(stop.text || '').includes(`First visit to ${stop.state.name}`)) firsts.push(stop.state.name)
+  const allLines = [
+    ...lines,
+    ...firsts.map((name) => ({ icon: '🆕', key: `first-${name}`, segs: [{ text: `First visit to ${name}!` }] })),
+  ]
   const coords = `${stop.lat.toFixed(5)}, ${stop.lon.toFixed(5)}`
 
   return (
@@ -468,9 +477,9 @@ export default function StopPanel({ n, isCurrent, journey }) {
 
       <Videos videos={stop.videos} />
 
-      {lines.length > 0 && (
+      {allLines.length > 0 && (
         <ul className="space-y-1.5">
-          {lines.map((l) => (
+          {allLines.map((l) => (
             <li key={l.key} className="flex gap-2.5 text-sm leading-snug text-slate-700 dark:text-slate-300">
               <span className="w-5 shrink-0 text-center" aria-hidden="true">
                 {l.icon}

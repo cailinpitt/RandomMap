@@ -54,6 +54,7 @@ All public, no auth, CORS-enabled for the site. Base: https://data.randommap.fyi
   "n": 7085, "lat": 60.12877, "lon": -108.54079,
   "name": "Remote Canada", "remote": true,
   "country": "Canada", "countryCode": "CA", "state": null, "continent": "North America",
+  "firstVisit": { "country": false, "state": false },
   "leg": "walk", "legMi": 258, "landmark": null, "zoom": 13,
   "tempF": 9.1, "elevationFt": 1263, "t": 1796089508,
   "post": "https://bsky.app/profile/<did>/post/<rkey>",
@@ -70,6 +71,7 @@ All public, no auth, CORS-enabled for the site. Base: https://data.randommap.fyi
 - `images[].kind`: `satellite`, `hybrid` (satellite with labels), `locator` (zoomed-out map; a terrain view on older posts), `street` (street-level photo, credited in `alt`). `thumb` is ~400px. `original` (when present) is the file exactly as posted.
 - `videos[].kind`: `zoom` (zoom-in from orbit) or `thennow` (crossfade between old and new imagery; `text` includes the years and imagery credit).
 - `lookalikes`: up to 6 other stops whose satellite images are most alike in color and texture (hue/saturation/brightness histograms plus detail and edge measures), most similar first; stops within 6 of this one are excluded.
+- `firstVisit`: whether this stop was the first in its country, and the first in its US state (not counting the first US stop, which is the country's first).
 - `state`: for stops in the 50 US states, `{ "code": "AK", "name": "Alaska" }`, from the coordinates; otherwise null.
 - `tempF`, `elevationFt`, `legMi`, `zoom` are null on older stops that predate them.
 - Media URLs point at data.randommap.fyi once a stop's media is archived; until then they may point at Bluesky's CDN (cdn.bsky.app).
@@ -130,6 +132,7 @@ All public, no auth, CORS-enabled for the site. Base: https://data.randommap.fyi
     "longest": { "mi": 7773, "leg": "flight", "from": <ref>, "to": <ref> },
     "countries": [{ "cc": "CA", "name": "Canada", "stops": 17 }],
     "newCountries": [{ "cc": "PT", "name": "Portugal" }],
+    "newStates": [{ "code": "AK", "name": "Alaska" }],
     "continents": ["North America", "Africa"],
     "hottest": <ref+value>, "coldest": <ref+value>, "highest": <ref+value>,
     "landmarks": [...], "videos": { "zoom": 6, "thennow": 9 },

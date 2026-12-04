@@ -25,10 +25,11 @@ const {
   toPostableJpeg,
 } = require('./lib/google')
 const { haversineMi } = require('./lib/geo')
-const { addVisit, countriesVisited, getState, recent, setState, visitCount } = require('./lib/history')
+const { addVisit, countriesVisited, getState, recent, setState, statesVisited, visitCount } = require('./lib/history')
 const { candidates, legFrom } = require('./lib/journey')
 const { countryAt } = require('./lib/land')
 const { nearestTown } = require('./lib/places')
+const { passportState } = require('./lib/states')
 const { buildRecap, markRecapDone, pruneThumbs, recapDue, saveThumb } = require('./lib/recap')
 const { buildBio, buildPost, describePlace, distanceText, num } = require('./lib/text')
 const { buildZoomVideo, hasFfmpeg } = require('./lib/video')
@@ -214,9 +215,13 @@ const run = async () => {
   const milestones = []
   const key = countryCode || countryName
   const countries = countriesVisited()
-  if (priorStops && key && !countries.has(key)) {
-    milestones.push(`🆕 First visit to ${countryName}!`)
-  }
+  const newCountry = !!(priorStops && key && !countries.has(key))
+  if (newCountry) milestones.push(`🆕 First visit to ${countryName}!`)
+  // US states too (the passport has a stamp for each). The first stop in the
+  // US ever is already a new country, so it doesn't also count as a new state.
+  const usState = passportState(lat, lon, countryCode)
+  const newState = !!(usState && !newCountry && priorStops && !statesVisited().has(usState.postal))
+  if (newState) milestones.push(`🆕 First visit to ${usState.name}!`)
   if (n % 1000 === 0) milestones.push(`🎉 Stop #${num(n)}!`)
 
   const { text, facets } = buildPost({
@@ -270,7 +275,9 @@ const run = async () => {
     continent,
     remote: !!place.remote,
     town: !!town,
-    new_country: milestones.some((m) => m.startsWith('🆕')),
+    new_country: newCountry,
+    us_state: usState?.postal || null,
+    new_state: newState,
     image_count: images.length,
     streetview: images.length > 3,
     article: !!article,

@@ -46,7 +46,7 @@ const countries = require(path.join(ROOT, 'data', 'countries.json'))
 const { countryName: nameForCode } = require(path.join(ROOT, 'lib', 'land.js'))
 const { haversineMi } = require(path.join(ROOT, 'lib', 'geo.js'))
 const { findLookalikes } = require(path.join(ROOT, 'lib', 'lookalikes.js'))
-const { stateAt, states: usStates } = require(path.join(ROOT, 'lib', 'states.js'))
+const { passportState, states: usStates } = require(path.join(ROOT, 'lib', 'states.js'))
 const FEATURES = path.join(ROOT, 'tmp', 'image-features.json')
 // Same lookup the bot uses (territories sharing a parent's code get the parent's name).
 const countryName = { get: nameForCode }
@@ -377,23 +377,34 @@ const buildDiary = (visits, videos, recaps) => {
   }
 
   const seen = new Set()
+  const seenStates = new Set()
   const out = []
   for (const [week, rows] of weeks) {
     const legs = {}
     let longest = null
     const countries = new Map()
     const newCountries = []
+    const newStates = []
     const continents = new Set()
     let zoom = 0
     let thennow = 0
     for (const { v, prev } of rows) {
       const cc = v.country_code || v.country
+      let countryFirst = false
       if (cc) {
         countries.set(cc, (countries.get(cc) || 0) + 1)
         if (!seen.has(cc)) {
           seen.add(cc)
+          countryFirst = true
           if (v.n > 1) newCountries.push(cc)
         }
+      }
+      // New US states, as the bot counts them: a new country's first state
+      // is part of that news, not its own.
+      const st = passportState(v.lat, v.lon, v.country_code)
+      if (st && !seenStates.has(st.postal)) {
+        seenStates.add(st.postal)
+        if (v.n > 1 && !countryFirst) newStates.push({ code: st.postal, name: st.name })
       }
       if (v.continent) continents.add(v.continent)
       for (const kind of videosByN.get(v.n) || []) kind === 'thennow' ? thennow++ : zoom++
@@ -439,6 +450,7 @@ const buildDiary = (visits, videos, recaps) => {
         .map(([cc, stops]) => ({ cc, name: nameFor(cc), stops }))
         .sort((a, b) => b.stops - a.stops),
       newCountries: newCountries.map((cc) => ({ cc, name: nameFor(cc) })),
+      newStates,
       continents: [...continents],
       hottest: extreme('temp_f', (a, b) => a > b),
       coldest: extreme('temp_f', (a, b) => a < b),
@@ -563,9 +575,8 @@ const main = async () => {
   const byState = new Map()
   const stateOfStop = new Map() // n -> { code, name }, for the stop files
   for (const v of visits) {
-    if (v.country_code !== 'US') continue
-    const s = stateAt(v.lat, v.lon)
-    if (!s || s.postal === 'DC') continue
+    const s = passportState(v.lat, v.lon, v.country_code)
+    if (!s) continue
     stateOfStop.set(v.n, { code: s.postal, name: s.name })
     let st = byState.get(s.postal)
     if (!st) {
@@ -608,6 +619,13 @@ const main = async () => {
       country: countryName.get(v.country_code) || v.country,
       countryCode: v.country_code,
       state: stateOfStop.get(v.n) || null,
+      // The bot's "🆕 First visit to …" milestones, for stops posted before
+      // it announced states (or before it announced anything).
+      firstVisit: {
+        country: v.n > 1 && byCountry.get(v.country_code || v.country)?.first.n === v.n,
+        state: !!stateOfStop.get(v.n) && v.n > 1 && byState.get(stateOfStop.get(v.n).code).first.n === v.n &&
+          byCountry.get('US').first.n !== v.n,
+      },
       continent: v.continent,
       leg: v.leg,
       legMi: v.leg_mi,
