@@ -11,6 +11,7 @@
 //   countries.json       passport: per-country visits and first visit, and
 //                        the same for the 50 US states
 //   world.geojson        simplified country shapes for the passport map
+//   states/<xx>.geojson  one US state's simplified shape, for its state page
 //   stats.json           totals, records and breakdowns for the stats page
 //   videos.json          every video reply (zoom-ins, then-and-now), newest first
 //   colors.json          each stop's average image color, for the mosaic
@@ -213,10 +214,10 @@ const imageKind = (i, alt = '') => {
 
 // --- Simplified world shapes for the passport map ------------------------------
 
-const simplifyRing = (ring) => {
+const simplifyRing = (ring, scale = 10) => {
   const out = []
   for (const [lon, lat] of ring) {
-    const p = [Math.round(lon * 10) / 10, Math.round(lat * 10) / 10]
+    const p = [Math.round(lon * scale) / scale, Math.round(lat * scale) / scale]
     const last = out[out.length - 1]
     if (!last || last[0] !== p[0] || last[1] !== p[1]) out.push(p)
   }
@@ -228,7 +229,7 @@ const worldGeoJSON = () => ({
   features: countries
     .map((c) => {
       const polys = c.polygons
-        .map((rings) => rings.map(simplifyRing).filter((r) => r.length >= 4))
+        .map((rings) => rings.map((r) => simplifyRing(r)).filter((r) => r.length >= 4))
         .filter((rings) => rings.length)
       if (!polys.length) return null
       return {
@@ -238,6 +239,19 @@ const worldGeoJSON = () => ({
       }
     })
     .filter(Boolean),
+})
+
+// One US state at 0.01° (about half a mile), finer than the world map's 0.1°
+// so Rhode Island and Delaware keep their shape.
+const stateGeoJSON = (s) => ({
+  type: 'Feature',
+  properties: { code: s.postal, name: s.name },
+  geometry: {
+    type: 'MultiPolygon',
+    coordinates: s.polygons
+      .map((rings) => rings.map((r) => simplifyRing(r, 100)).filter((r) => r.length >= 4))
+      .filter((rings) => rings.length),
+  },
 })
 
 // --- Stats ---------------------------------------------------------------------------
@@ -547,16 +561,19 @@ const main = async () => {
   // nearest town, which can be across a state line). DC isn't a state, so a
   // stop there stamps nothing.
   const byState = new Map()
+  const stateOfStop = new Map() // n -> { code, name }, for the stop files
   for (const v of visits) {
     if (v.country_code !== 'US') continue
     const s = stateAt(v.lat, v.lon)
     if (!s || s.postal === 'DC') continue
+    stateOfStop.set(v.n, { code: s.postal, name: s.name })
     let st = byState.get(s.postal)
     if (!st) {
-      st = { code: s.postal, name: s.name, visits: 0, first: null, last: null }
+      st = { code: s.postal, name: s.name, visits: 0, first: null, last: null, stops: [] }
       byState.set(s.postal, st)
     }
     st.visits++
+    st.stops.push(v.n)
     if (!st.first) st.first = { n: v.n, t: Math.round(v.timestamp / 1000), name: v.location_name }
     st.last = { n: v.n, t: Math.round(v.timestamp / 1000), name: v.location_name }
   }
@@ -590,6 +607,7 @@ const main = async () => {
       remote: !!v.remote,
       country: countryName.get(v.country_code) || v.country,
       countryCode: v.country_code,
+      state: stateOfStop.get(v.n) || null,
       continent: v.continent,
       leg: v.leg,
       legMi: v.leg_mi,
@@ -639,6 +657,11 @@ const main = async () => {
   fs.writeFileSync(path.join(OUT, 'videos.json'), JSON.stringify({ generatedAt: journey.generatedAt, videos }))
   fs.writeFileSync(path.join(OUT, 'countries.json'), JSON.stringify(passport))
   fs.writeFileSync(path.join(OUT, 'world.geojson'), JSON.stringify(worldGeoJSON()))
+  fs.mkdirSync(path.join(OUT, 'states'), { recursive: true })
+  for (const s of usStates) {
+    if (s.postal === 'DC') continue
+    fs.writeFileSync(path.join(OUT, 'states', `${s.postal.toLowerCase()}.geojson`), JSON.stringify(stateGeoJSON(s)))
+  }
 
   const size = (f) => `${(fs.statSync(path.join(OUT, f)).size / 1024).toFixed(0)} KB`
   console.log(

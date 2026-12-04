@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { countryPath, loadStop, thumbUrl } from '../lib/data.js'
+import { countryPath, loadStop, statePath, thumbUrl } from '../lib/data.js'
+import { stateEmoji } from '../lib/states.js'
 import { dateLabel, dateTimeLabel, distanceLabel, flag, LEG_EMOJI, milesBetween, num, RECENT_DOTS, timeAgo } from '../lib/format.js'
 import { Link } from '../lib/router.jsx'
 import { useNow } from '../lib/schedule.js'
@@ -497,6 +498,7 @@ export default function StopPanel({ n, isCurrent, journey }) {
       )}
       {flavor && <p className="text-lg tracking-widest" aria-hidden="true">{flavor}</p>}
 
+      <div className="space-y-1.5">
       {(stop.countryCode || stop.country) && (
         <Link
           to={countryPath(stop.countryCode || stop.country)}
@@ -505,6 +507,15 @@ export default function StopPanel({ n, isCurrent, journey }) {
           <span aria-hidden="true">{flag(stop.countryCode) || '🛂'}</span> Every stop in {stop.country} →
         </Link>
       )}
+      {stop.state && (
+        <Link
+          to={statePath(stop.state.code)}
+          className="block text-sm font-medium text-sky-700 dark:text-sky-400 hover:underline"
+        >
+          <span aria-hidden="true">{stateEmoji(stop.state.code)}</span> Every stop in {stop.state.name} →
+        </Link>
+      )}
+      </div>
 
       <nav className="flex items-center gap-2">
         {stop.prev && (

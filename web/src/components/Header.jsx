@@ -12,7 +12,7 @@ const PAGES = [
   { to: '/', emoji: '📍', label: 'Journey', match: (p) => p === '/' || p.startsWith('/stop/'), primary: true },
   { to: '/gallery', emoji: '🖼️', label: 'Gallery', match: (p) => p === '/gallery', primary: true },
   { to: '/daily', emoji: '🧭', label: 'Daily', match: (p) => p.startsWith('/daily'), primary: true },
-  { to: '/passport', emoji: '🛂', label: 'Passport', match: (p) => p === '/passport' || p.startsWith('/country/'), primary: true },
+  { to: '/passport', emoji: '🛂', label: 'Passport', match: (p) => p === '/passport' || p.startsWith('/country/') || p.startsWith('/state/'), primary: true },
   { to: '/stats', emoji: '📊', label: 'Stats', match: (p) => p === '/stats' },
   { to: '/diary', emoji: '📔', label: 'Diary', match: (p) => p === '/diary' },
   { to: '/about', emoji: 'ℹ️', label: 'About', match: (p) => p === '/about' },

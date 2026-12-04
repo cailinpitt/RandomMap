@@ -1,6 +1,6 @@
 import maplibregl from '../lib/maplibre.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { countryPath, loadPassport, loadWorld } from '../lib/data.js'
+import { countryPath, loadPassport, loadWorld, statePath } from '../lib/data.js'
 import { dateLabel, flag, num } from '../lib/format.js'
 import { Link, navigate } from '../lib/router.jsx'
 import { stateEmoji } from '../lib/states.js'
@@ -147,11 +147,11 @@ function EmptyStamp({ c }) {
   )
 }
 
-// State stamps are all one ink (North America's) and link to the first stop there.
+// State stamps are all one ink (North America's).
 function StateStamp({ s }) {
   return (
     <Link
-      to={`/stop/${s.first.n}`}
+      to={statePath(s.code)}
       className={`group block rounded-xl border-2 border-dashed bg-white/80 dark:bg-gh-surface/80 p-3 transition-transform hover:-translate-y-0.5 hover:rotate-0 ${INK['North America']}`}
       style={{ transform: `rotate(${tilt(s.code)}deg)` }}
     >
@@ -174,8 +174,9 @@ function StateStamp({ s }) {
 
 function EmptyStateStamp({ s }) {
   return (
-    <div
-      className="rounded-xl border-2 border-dashed border-slate-300 dark:border-gh-border p-3 text-slate-400 dark:text-gh-muted"
+    <Link
+      to={statePath(s.code)}
+      className="block rounded-xl border-2 border-dashed border-slate-300 dark:border-gh-border p-3 text-slate-400 dark:text-gh-muted hover:border-slate-400"
       style={{ transform: `rotate(${tilt(s.code) / 2}deg)` }}
     >
       <div className="flex items-start justify-between gap-2">
@@ -186,7 +187,7 @@ function EmptyStateStamp({ s }) {
       </div>
       <div className="mt-2 font-bold uppercase tracking-wide leading-tight">{s.name}</div>
       <div className="mt-1 text-xs">Not yet visited</div>
-    </div>
+    </Link>
   )
 }
 

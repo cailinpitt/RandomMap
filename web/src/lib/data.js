@@ -60,5 +60,9 @@ export const thumbUrl = (journey, n) => `${journey.mediaBase || ''}/media/${n}/s
 export const countrySlug = (cc) =>
   /^[A-Z]{2}$/.test(cc) ? cc.toLowerCase() : cc.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 export const countryPath = (cc) => `/country/${countrySlug(cc)}`
+/** US state pages: /state/<postal code, lowercased>. */
+export const statePath = (code) => `/state/${code.toLowerCase()}`
+/** One state's outline: a GeoJSON Feature. */
+export const loadStateShape = (code) => getJSON(`states/${code.toLowerCase()}.geojson`)
 export const loadColors = () => getJSON('colors.json')
 export const loadDiary = () => getJSON('diary.json')

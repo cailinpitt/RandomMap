@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { countrySlug, loadPassport, loadWorld } from '../lib/data.js'
+import { countrySlug, loadPassport, loadWorld, statePath } from '../lib/data.js'
 import maplibregl from '../lib/maplibre.js'
 import { dateLabel, flag, num } from '../lib/format.js'
 import { Link, navigate } from '../lib/router.jsx'
+import { stateEmoji } from '../lib/states.js'
 import { useDark } from '../lib/theme.js'
 import { MAP_FILL, MAP_STYLES } from './JourneyMap.jsx'
 import StopGrid from './StopGrid.jsx'
@@ -18,7 +19,11 @@ const boundsOf = (pts) => {
   ]
 }
 
-function CountryMap({ cc, stops, currentN }) {
+/**
+ * A map of one place's stops, with its outline. `shapeKey` names the place;
+ * `loadShape` resolves to its outline as a GeoJSON FeatureCollection.
+ */
+export function AreaMap({ shapeKey, loadShape, stops, currentN }) {
   const container = useRef(null)
   const dark = useDark()
 
@@ -36,12 +41,9 @@ function CountryMap({ cc, stops, currentN }) {
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left')
 
     map.on('style.load', async () => {
-      const world = await loadWorld()
+      const shape = await loadShape().catch(() => null)
       if (!map.getStyle()) return
-      map.addSource('country', {
-        type: 'geojson',
-        data: { type: 'FeatureCollection', features: world.features.filter((f) => f.properties.cc === cc) },
-      })
+      map.addSource('country', { type: 'geojson', data: shape || { type: 'FeatureCollection', features: [] } })
       map.addLayer({ id: 'country-fill', type: 'fill', source: 'country', paint: { 'fill-color': '#f97316', 'fill-opacity': 0.12 } })
       map.addLayer({ id: 'country-line', type: 'line', source: 'country', paint: { 'line-color': '#d9480f', 'line-width': 1.2, 'line-opacity': 0.6 } })
       map.addSource('stops', {
@@ -70,12 +72,48 @@ function CountryMap({ cc, stops, currentN }) {
     map.on('mouseenter', 'stops', () => (map.getCanvas().style.cursor = 'pointer'))
     map.on('mouseleave', 'stops', () => (map.getCanvas().style.cursor = ''))
     return () => map.remove()
-  }, [cc, stops, dark, currentN])
+    // loadShape is a new function each render; shapeKey stands in for it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shapeKey, stops, dark, currentN])
 
   return (
     <div className="relative h-64 sm:h-80 lg:h-[24rem] overflow-hidden rounded-xl border border-slate-200 dark:border-gh-border">
       <div ref={container} style={MAP_FILL} />
     </div>
+  )
+}
+
+/** The US page's row of states, visited first, linking to each state's page. */
+function StateList({ states }) {
+  const all = [
+    ...[...states.visited].sort((a, b) => a.name.localeCompare(b.name)),
+    ...states.unvisited,
+  ]
+  return (
+    <section className="space-y-2">
+      <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-gh-muted">
+        States · {states.visited.length} of {states.total} visited
+      </h2>
+      <div className="flex flex-wrap gap-1.5">
+        {all.map((s) => (
+          <Link
+            key={s.code}
+            to={statePath(s.code)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs transition-colors hover:border-slate-400 ${
+              s.visits
+                ? 'border-slate-200 dark:border-gh-border text-slate-700 dark:text-slate-200'
+                : 'border-dashed border-slate-300 dark:border-gh-border text-slate-400 dark:text-gh-muted'
+            }`}
+          >
+            <span aria-hidden="true" className={s.visits ? '' : 'opacity-40 grayscale'}>
+              {stateEmoji(s.code)}
+            </span>
+            {s.name}
+            {s.visits ? <span className="text-slate-400 dark:text-gh-muted">{num(s.visits)}</span> : null}
+          </Link>
+        ))}
+      </div>
+    </section>
   )
 }
 
@@ -151,7 +189,18 @@ export default function CountryPage({ journey, slug }) {
               </div>
             ))}
           </dl>
-          {stops.length > 0 && <CountryMap cc={country.cc} stops={stops} currentN={currentN} />}
+          {stops.length > 0 && (
+            <AreaMap
+              shapeKey={country.cc}
+              loadShape={async () => ({
+                type: 'FeatureCollection',
+                features: (await loadWorld()).features.filter((f) => f.properties.cc === country.cc),
+              })}
+              stops={stops}
+              currentN={currentN}
+            />
+          )}
+          {country.cc === 'US' && passport.states && <StateList states={passport.states} />}
           <StopGrid journey={journey} stops={newestFirst} />
         </>
       )}

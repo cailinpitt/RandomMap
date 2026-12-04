@@ -16,6 +16,7 @@ const DiaryPage = lazy(() => import('./components/DiaryPage.jsx'))
 const GalleryPage = lazy(() => import('./components/GalleryPage.jsx'))
 const MapLayout = lazy(() => import('./components/MapLayout.jsx'))
 const PassportPage = lazy(() => import('./components/PassportPage.jsx'))
+const StatePage = lazy(() => import('./components/StatePage.jsx'))
 const StatsPage = lazy(() => import('./components/StatsPage.jsx'))
 
 const TITLES = {
@@ -44,18 +45,19 @@ function App() {
 
   const stopMatch = path.match(/^\/stop\/(\d+)\/?$/)
   const countryMatch = path.match(/^\/country\/([a-z0-9-]+)\/?$/)
+  const stateMatch = path.match(/^\/state\/([a-z]{2})\/?$/)
 
   // Per-page titles (the prerendered HTML sets these too, for crawlers). The
-  // country page sets its own once it knows the name.
+  // country and state pages set their own once they know the name.
   useEffect(() => {
-    if (countryMatch) return
+    if (countryMatch || stateMatch) return
     let title = TITLES[path] || 'RandomMap · a bot wandering the Earth'
     if (stopMatch && journey) {
       const s = journey.stops.find((x) => x.n === +stopMatch[1])
       if (s) title = `Stop #${num(s.n)}: ${s.name} · RandomMap`
     }
     document.title = title
-  }, [path, journey, stopMatch?.[1], countryMatch?.[1]])
+  }, [path, journey, stopMatch?.[1], countryMatch?.[1], stateMatch?.[1]])
 
   let page
   if (error) page = <p className="p-8 text-center text-sm text-red-600">Couldn’t load the journey: {error}</p>
@@ -67,6 +69,7 @@ function App() {
   else if (path === '/stats') page = <StatsPage journey={journey} />
   else if (path === '/diary') page = <DiaryPage journey={journey} />
   else if (countryMatch) page = <CountryPage journey={journey} slug={countryMatch[1]} />
+  else if (stateMatch) page = <StatePage journey={journey} code={stateMatch[1]} />
   else if (path === '/' || stopMatch) page = <MapLayout journey={journey} n={stopMatch ? +stopMatch[1] : null} />
   else
     page = (

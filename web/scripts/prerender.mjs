@@ -12,6 +12,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { stateEmoji } from '../src/lib/states.js'
 
 const WEB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DIST = path.join(WEB, 'dist')
@@ -156,6 +157,35 @@ const main = async () => {
     })
   }
 
+  // US state pages, the same way. Each visited state lists its stop numbers.
+  const stopByN = new Map(stops.map((s) => [s.n, s]))
+  for (const st of passport.states?.visited || []) {
+    const list = (st.stops || []).map((n) => stopByN.get(n)).filter(Boolean)
+    const latest = list.at(-1)
+    pages.push({
+      file: `state/${st.code.toLowerCase()}.html`,
+      url: `${SITE}/state/${st.code.toLowerCase()}`,
+      title: `${st.name} ${stateEmoji(st.code)} · RandomMap`,
+      description: `${num(st.visits)} stop${st.visits === 1 ? '' : 's'} in ${st.name} on RandomMap's journey around the Earth, first reached ${date(st.first.t)}. Satellite views of every one.`,
+      image: latest ? `${MEDIA}/media/${latest.n}/satellite.webp` : ogImage,
+      imageSize: latest ? [1280, 1280] : undefined,
+      noscript:
+        `<p><strong>${esc(st.name)}</strong> (United States): ${num(st.visits)} stops. Latest:</p><ul>` +
+        list.slice(-20).reverse().map((s) => `<li><a href="/stop/${s.n}">#${num(s.n)}, ${esc(s.name)}</a></li>`).join('') +
+        '</ul>',
+      lastmod: latest ? new Date(latest.t * 1000).toISOString().slice(0, 10) : undefined,
+    })
+  }
+  for (const st of passport.states?.unvisited || []) {
+    pages.push({
+      file: `state/${st.code.toLowerCase()}.html`,
+      url: `${SITE}/state/${st.code.toLowerCase()}`,
+      title: `${st.name} · RandomMap`,
+      description: `The RandomMap bot hasn't reached ${st.name} yet. Follow the journey around the Earth, one stop an hour.`,
+      image: ogImage,
+    })
+  }
+
   for (const [i, s] of stops.entries()) {
     const prev = stops[i - 1]
     const next = stops[i + 1]
@@ -178,6 +208,7 @@ const main = async () => {
 
   await fs.mkdir(path.join(DIST, 'stop'), { recursive: true })
   await fs.mkdir(path.join(DIST, 'country'), { recursive: true })
+  await fs.mkdir(path.join(DIST, 'state'), { recursive: true })
   await Promise.all(pages.map((p) => fs.writeFile(path.join(DIST, p.file), render(template, p))))
 
   const today = new Date().toISOString().slice(0, 10)
