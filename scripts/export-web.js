@@ -8,7 +8,8 @@
 // Writes:
 //   journey.json         every stop, compact, for the maps
 //   stops/<n>.json       one stop's full detail (post text, images, prev/next)
-//   countries.json       passport: per-country visits and first visit
+//   countries.json       passport: per-country visits and first visit, and
+//                        the same for the 50 US states
 //   world.geojson        simplified country shapes for the passport map
 //   stats.json           totals, records and breakdowns for the stats page
 //   videos.json          every video reply (zoom-ins, then-and-now), newest first
@@ -44,6 +45,7 @@ const countries = require(path.join(ROOT, 'data', 'countries.json'))
 const { countryName: nameForCode } = require(path.join(ROOT, 'lib', 'land.js'))
 const { haversineMi } = require(path.join(ROOT, 'lib', 'geo.js'))
 const { findLookalikes } = require(path.join(ROOT, 'lib', 'lookalikes.js'))
+const { stateAt, states: usStates } = require(path.join(ROOT, 'lib', 'states.js'))
 const FEATURES = path.join(ROOT, 'tmp', 'image-features.json')
 // Same lookup the bot uses (territories sharing a parent's code get the parent's name).
 const countryName = { get: nameForCode }
@@ -541,6 +543,24 @@ const main = async () => {
     const key = c.iso2 || c.name
     allCountries.set(key, { cc: key, name: c.iso2 ? countryName.get(c.iso2) : c.name, continent: c.continent })
   }
+  // US states, from the stop's coordinates (the post's place name is the
+  // nearest town, which can be across a state line). DC isn't a state, so a
+  // stop there stamps nothing.
+  const byState = new Map()
+  for (const v of visits) {
+    if (v.country_code !== 'US') continue
+    const s = stateAt(v.lat, v.lon)
+    if (!s || s.postal === 'DC') continue
+    let st = byState.get(s.postal)
+    if (!st) {
+      st = { code: s.postal, name: s.name, visits: 0, first: null, last: null }
+      byState.set(s.postal, st)
+    }
+    st.visits++
+    if (!st.first) st.first = { n: v.n, t: Math.round(v.timestamp / 1000), name: v.location_name }
+    st.last = { n: v.n, t: Math.round(v.timestamp / 1000), name: v.location_name }
+  }
+  const allStates = usStates.filter((s) => s.postal !== 'DC')
   const passport = {
     generatedAt: journey.generatedAt,
     total: allCountries.size,
@@ -548,6 +568,14 @@ const main = async () => {
     unvisited: [...allCountries.values()]
       .filter((c) => !byCountry.has(c.cc))
       .sort((a, b) => a.name.localeCompare(b.name)),
+    states: {
+      total: allStates.length,
+      visited: [...byState.values()].sort((a, b) => a.first.n - b.first.n),
+      unvisited: allStates
+        .filter((s) => !byState.has(s.postal))
+        .map((s) => ({ code: s.postal, name: s.name }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    },
   }
   journey.totals = { stops: visits.length, countries: byCountry.size, ofCountries: passport.total }
 

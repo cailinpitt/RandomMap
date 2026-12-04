@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { countryPath, loadPassport, loadWorld } from '../lib/data.js'
 import { dateLabel, flag, num } from '../lib/format.js'
 import { Link, navigate } from '../lib/router.jsx'
+import { stateEmoji } from '../lib/states.js'
 import { useDark } from '../lib/theme.js'
 import { MAP_FILL, MAP_STYLES } from './JourneyMap.jsx'
 
@@ -146,6 +147,49 @@ function EmptyStamp({ c }) {
   )
 }
 
+// State stamps are all one ink (North America's) and link to the first stop there.
+function StateStamp({ s }) {
+  return (
+    <Link
+      to={`/stop/${s.first.n}`}
+      className={`group block rounded-xl border-2 border-dashed bg-white/80 dark:bg-gh-surface/80 p-3 transition-transform hover:-translate-y-0.5 hover:rotate-0 ${INK['North America']}`}
+      style={{ transform: `rotate(${tilt(s.code)}deg)` }}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-3xl leading-none" aria-hidden="true">
+          {stateEmoji(s.code)}
+        </span>
+        <span className="text-[10px] font-bold uppercase tracking-wider opacity-80">{s.code}</span>
+      </div>
+      <div className="mt-2 font-bold uppercase tracking-wide leading-tight">{s.name}</div>
+      <div className="mt-1 text-xs opacity-90">
+        {num(s.visits)} stop{s.visits === 1 ? '' : 's'}
+      </div>
+      <div className="mt-2 border-t border-current/30 pt-1.5 text-[11px] text-slate-600 dark:text-slate-400">
+        First visit {dateLabel(s.first.t)} · #{num(s.first.n)}
+      </div>
+    </Link>
+  )
+}
+
+function EmptyStateStamp({ s }) {
+  return (
+    <div
+      className="rounded-xl border-2 border-dashed border-slate-300 dark:border-gh-border p-3 text-slate-400 dark:text-gh-muted"
+      style={{ transform: `rotate(${tilt(s.code) / 2}deg)` }}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-3xl leading-none opacity-40 grayscale" aria-hidden="true">
+          {stateEmoji(s.code)}
+        </span>
+        <span className="text-[10px] font-bold uppercase tracking-wider opacity-80">{s.code}</span>
+      </div>
+      <div className="mt-2 font-bold uppercase tracking-wide leading-tight">{s.name}</div>
+      <div className="mt-1 text-xs">Not yet visited</div>
+    </div>
+  )
+}
+
 const SORTS = {
   first: { label: 'First visit', fn: (a, b) => a.first.n - b.first.n },
   recent: { label: 'Newest', fn: (a, b) => b.first.n - a.first.n },
@@ -168,6 +212,7 @@ export default function PassportPage() {
   const shown = data.countries.filter((c) => !continent || c.continent === continent).sort(SORTS[sort].fn)
   const unvisited = (data.unvisited || []).filter((c) => !continent || c.continent === continent)
   const pct = Math.round((data.countries.length / data.total) * 100)
+  const states = data.states
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-6 space-y-6">
@@ -225,6 +270,33 @@ export default function PassportPage() {
           ))}
         </div>
       </section>
+
+      {states && (!continent || continent === 'North America') && (
+        <section className="space-y-3 pt-4">
+          <div>
+            <h2 className="text-lg font-bold tracking-tight">
+              <span aria-hidden="true">🇺🇸</span> United States
+            </h2>
+            <p className="mt-1 text-sm text-slate-600 dark:text-gh-muted">
+              {states.visited.length} of {states.total} states visited
+            </p>
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-gh-subtle">
+              <div
+                className="h-full rounded-full bg-route"
+                style={{ width: `${Math.round((states.visited.length / states.total) * 100)}%` }}
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            {[...states.visited].sort(SORTS[sort].fn).map((s) => (
+              <StateStamp key={s.code} s={s} />
+            ))}
+            {states.unvisited.map((s) => (
+              <EmptyStateStamp key={s.code} s={s} />
+            ))}
+          </div>
+        </section>
+      )}
 
       {unvisited.length > 0 && (
         <section className="space-y-3 pt-4">

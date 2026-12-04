@@ -80,11 +80,19 @@ All public, no auth, CORS-enabled for the site. Base: https://data.randommap.fyi
   "countries": [{ "cc": "BR", "name": "Brazil", "continent": "South America", "visits": 593,
                   "first": { "n": 1, "t": 1769217496, "name": "Remote Brazil" },
                   "last": { "n": 7058, "t": 1795999507, "name": "Bahia, Brazil" } }],
-  "unvisited": [{ "cc": "AF", "name": "Afghanistan", "continent": "Asia" }]
+  "unvisited": [{ "cc": "AF", "name": "Afghanistan", "continent": "Asia" }],
+  "states": {
+    "total": 50,
+    "visited": [{ "code": "NM", "name": "New Mexico", "visits": 25,
+                  "first": { "n": 7, "t": 1769226305, "name": "Remote United States of America" },
+                  "last": {...} }],
+    "unvisited": [{ "code": "HI", "name": "Hawaii" }]
+  }
 }
 ```
 - `countries` is sorted by first visit. `cc` uses the same keys as journey.json `country`.
 - Territories sharing a parent's code (e.g. Ashmore and Cartier Islands, AU) count toward the parent.
+- `states` covers the 50 US states (not DC), sorted by first visit. `code` is the postal code. A stop's state comes from its coordinates, so it can differ from the state in its place name (the nearest town).
 
 ## stats.json
 

@@ -7,7 +7,7 @@ The bot travels a continuous route: most hours it moves 50–280 miles on from i
 ## Data
 - [Journey (JSON)](https://data.randommap.fyi/data/journey.json): every stop, compact: `stops[]` rows of `[n, lat, lon, name, country, leg, unixSeconds]`, plus `totals` and `mediaBase`.
 - [Stop detail (JSON)](https://data.randommap.fyi/data/stops/7085.json): one file per stop at `/data/stops/<n>.json`: post text and links, images, videos, weather, lookalike stops, previous/next stop.
-- [Passport (JSON)](https://data.randommap.fyi/data/countries.json): visits and first visit per country, plus countries not yet visited.
+- [Passport (JSON)](https://data.randommap.fyi/data/countries.json): visits and first visit per country and per US state, plus those not yet visited.
 - [Stats (JSON)](https://data.randommap.fyi/data/stats.json): distance traveled, legs by type, longest flight and walk, records (northernmost, hottest, highest…), stops per continent and top countries.
 - [Diary (JSON)](https://data.randommap.fyi/data/diary.json): one entry per week: route, legs, countries and first visits, weather extremes, highlight stops, recap post link.
 - [Colors (JSON)](https://data.randommap.fyi/data/colors.json): each stop's average satellite-image color.
