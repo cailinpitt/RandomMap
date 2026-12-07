@@ -27,16 +27,19 @@ const {
 const { haversineMi } = require('./lib/geo')
 const {
   addVisit,
+  continentsVisited,
   countriesVisited,
   getState,
   lastUsed,
   nearestVisit,
   recent,
+  records,
   setState,
   statesVisited,
   visitCount,
 } = require('./lib/history')
 const { advanceTrip, candidates, isOverland, legFrom } = require('./lib/journey')
+const { buildMilestones } = require('./lib/milestones')
 const { buildSideBySide } = require('./lib/revisit')
 const { countryAt } = require('./lib/land')
 const { nearestTown } = require('./lib/places')
@@ -278,17 +281,30 @@ const run = async () => {
   if (revisit) console.log(`Near stop #${revisit.visit.n} (${revisit.mi.toFixed(1)} mi)`)
 
   // Milestones
-  const milestones = []
   const key = countryCode || countryName
   const countries = countriesVisited()
   const newCountry = !!(priorStops && key && !countries.has(key))
-  if (newCountry) milestones.push(`🆕 First visit to ${countryName}!`)
   // US states too (the passport has a stamp for each). The first stop in the
   // US ever is already a new country, so it doesn't also count as a new state.
   const usState = passportState(lat, lon, countryCode)
-  const newState = !!(usState && !newCountry && priorStops && !statesVisited().has(usState.postal))
-  if (newState) milestones.push(`🆕 First visit to ${usState.name}!`)
-  if (n % 1000 === 0) milestones.push(`🎉 Stop #${num(n)}!`)
+  const states = statesVisited()
+  const newState = !!(usState && !newCountry && priorStops && !states.has(usState.postal))
+  const milestones = buildMilestones({
+    n,
+    priorStops,
+    lat,
+    conditions,
+    countryName,
+    continent,
+    newCountry,
+    usState,
+    newState,
+    countryCount: countries.size + (newCountry ? 1 : 0),
+    stateCount: states.size + (newState ? 1 : 0),
+    continentsBefore: continentsVisited(),
+    records: records(),
+    tripEnd: tripStep.event === 'end' ? tripStep : null,
+  })
 
   const { text, facets } = buildPost({
     place, stop, countryCode, continent, conditions, article, leg, from, milestones,
@@ -346,6 +362,7 @@ const run = async () => {
     new_country: newCountry,
     us_state: usState?.postal || null,
     new_state: newState,
+    milestones: milestones.length,
     trip: onTrip ? stop.trip : null,
     trip_event: tripStep.event,
     revisit_of: revisit?.visit.n ?? null,
