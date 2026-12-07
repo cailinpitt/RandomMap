@@ -7,8 +7,11 @@
 Each hour the bot picks its next stop:
 - `walk`: 50–280 miles on from the last stop, roughly continuing the same heading, landing on land.
 - `flight`: anywhere on land, area-weighted (sometimes near a river or coastline). About 12% of stops. Before journey mode began (late November 2026) every stop was an independent random jump, recorded as `flight`.
+- `ferry`: when every walk direction is sea, the nearest land within 400 miles, roughly ahead.
 - `landmark`: a rare hand-picked special stop (e.g. the Pyramids of Giza). `antipode`: the exact opposite side of the Earth from the last stop.
 - `start`: the very first stop.
+
+Some flights start a themed trip (following the Nile, Route 66, the Silk Road…): the bot then walks toward each of the route's waypoints in turn until it reaches the end. Those stops carry the trip in `trip`.
 
 Candidate spots whose satellite image is too plain (ocean, ice, cloud, no imagery) are skipped. The post names the nearest town of 1,000+ people (GeoNames); within 40 miles it says "Somewhere 12 mi NW of <town>", otherwise "Somewhere remote in <country>" with a nearest-town line. US, Canadian and Australian towns are labeled with their state/province.
 
@@ -43,7 +46,7 @@ All public, no auth, CORS-enabled for the site. Base: https://data.randommap.fyi
 - `lat`, `lon`: degrees, 4 decimal places.
 - `name`: short place label, e.g. "Kovel, Ukraine", "Peshtigo, Wisconsin", "Remote Mongolia". Older stops use the naming of the time (e.g. "Brest Region, Belarus").
 - `country`: ISO 3166-1 alpha-2 code, or the country name for areas Natural Earth leaves without a code (Somaliland, Northern Cyprus, Siachen Glacier). null if unknown (e.g. open ocean on very old stops).
-- `leg`: how the bot got here: `s` start, `w` walk, `f` flight, `l` landmark, `a` antipode.
+- `leg`: how the bot got here: `s` start, `w` walk, `b` ferry, `f` flight, `l` landmark, `a` antipode.
 - `t`: when it was posted.
 - `mediaBase`: prefix for archived media; a stop's satellite thumbnail is `<mediaBase>/media/<n>/satellite-400.webp`.
 
@@ -63,10 +66,14 @@ All public, no auth, CORS-enabled for the site. Base: https://data.randommap.fyi
   "images": [{ "kind": "satellite", "thumb": "...", "full": "...", "original": "...", "alt": "...", "w": 1280, "h": 1280 }],
   "videos": [{ "kind": "zoom", "text": "🎬 Zooming in from orbit", "alt": "...", "w": 720, "h": 720, "poster": "...", "mp4": "...", "t": 1796089530 }],
   "lookalikes": [6372, 6987, 6174, 6345, 6427, 7079],
+  "weather": { "code": 3, "emoji": "☁️", "text": "overcast" }, "isDay": true, "localTime": "2026-12-06T14:05",
+  "article": { "title": "...", "url": "https://en.wikipedia.org/?curid=..." }, "streetview": false,
+  "trip": { "id": "nile", "name": "Following the Nile" }, "revisitOf": 1234,
   "prev": 7084, "next": null
 }
 ```
-- `text`: exactly as posted. First line is the headline, then the coordinates, then context lines (each starting with an emoji: 🧭 distance and direction from the last stop, ✈️ flight, 🏘️ nearest town, 🕓 local time, weather, ⛰️ elevation, 📖 Wikipedia), then a line of flavor emoji.
+- `weather`, `isDay`, `localTime` (wall clock at the stop), `article`, `streetview`, `trip` and `revisitOf` (an earlier stop within 25 miles) are recorded from December 2026 on; null for older stops.
+- `text`: exactly as posted. First line is the headline, then the coordinates, then context lines (each starting with an emoji: 🧭 distance and direction from the last stop, ⛴️ ferry, ✈️ flight, 🗺️ trip progress, 📍 near an earlier stop, 🏘️ nearest town, 🕓 local time, weather, ⛰️ elevation, 📖 Wikipedia), then a line of flavor emoji.
 - `links`: the post's link facets. `start`/`end` are UTF-8 byte offsets into `text`.
 - `images[].kind`: `satellite`, `hybrid` (satellite with labels), `locator` (zoomed-out map; a terrain view on older posts), `street` (street-level photo, credited in `alt`). `thumb` is ~400px. `original` (when present) is the file exactly as posted.
 - `videos[].kind`: `zoom` (zoom-in from orbit) or `thennow` (crossfade between old and new imagery; `text` includes the years and imagery credit).

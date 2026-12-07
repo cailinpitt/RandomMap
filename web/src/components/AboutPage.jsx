@@ -52,9 +52,10 @@ export default function AboutPage() {
         <p>
           It started out teleporting somewhere random every hour, which was fun but never felt like it was going
           anywhere. Now it actually travels. Most hours it heads another 50 to 280 miles in roughly the same direction,
-          so you can watch it follow a coastline or slowly make its way across a desert. Every so often it catches a
-          flight somewhere new, and once in a while it detours to a famous landmark or jumps to the exact opposite side
-          of the world.
+          so you can watch it follow a coastline or slowly make its way across a desert. If there’s nothing but sea
+          ahead, it takes a ferry. Every so often it catches a flight somewhere new, sometimes to the start of a trip
+          like following the Nile or driving Route 66, which it then follows for a day or two. Once in a while it
+          detours to a famous landmark or jumps to the exact opposite side of the world.
         </p>
         <p>
           It only lands on land, and if the picture is boring (all ocean, clouds, or a blank tile) it tries somewhere

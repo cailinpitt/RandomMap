@@ -8,13 +8,16 @@
 [@randommap.fyi](https://bsky.app/profile/randommap.fyi) is a Bluesky bot that runs every hour on a Raspberry Pi and posts aerial images of the Earth. Inspired by the [Earth View extension for Google Chrome](https://chrome.google.com/webstore/detail/earth-view-from-google-ea/bhloflhklmhfpedakmangadcdofhnnoh?hl=en). I had a five hour layover and decided to be productive.
 
 # How it works
-RandomMap **travels**. Each hour it usually moves 50–280 miles on from its last stop, roughly keeping its heading, so over days it crosses deserts, follows coastlines and wanders across continents. About 1 in 8 stops it takes a flight somewhere new, and very rarely it makes a special stop at a famous landmark or the exact opposite side of the Earth.
+RandomMap **travels**. Each hour it usually moves 50–280 miles on from its last stop, roughly keeping its heading, so over days it crosses deserts, follows coastlines and wanders across continents. When the way ahead is all sea it takes a ferry to the nearest land. About 1 in 8 stops it takes a flight somewhere new, and very rarely it makes a special stop at a famous landmark (least recently visited first) or the exact opposite side of the Earth.
+
+- **Trips:** about 1 flight in 4 goes to the start of a themed trip (`lib/trips.js`: following the Nile, Route 66, the Silk Road…). It then walks from waypoint to waypoint, with a "🗺️ Following the Nile, stop 3: 412 mi to the Mediterranean" line, until it reaches the end, usually 10–50 stops later.
+- **Been here before:** a stop within 25 miles of an old one (at least two days back) says so, and gets a reply with the old stop's image next to the new one.
 
 - **Where:** points are drawn from real land shapes ([Natural Earth](https://www.naturalearthdata.com), in `data/`), weighted by area, so every country and island can come up. Flights sometimes aim near rivers and coastlines.
 - **Only interesting imagery:** each satellite image is scored for detail; flat ocean, cloud, ice and "no imagery" tiles are skipped.
 - **Each post** has a satellite view, a hybrid view with labels, a locator map showing where on Earth it is, and a Street View photo when one exists nearby. About 1 in 12 posts also gets a reply with a zoom-in video from orbit down to the spot (Bluesky posts can't mix images and video).
 - **Place names:** each stop is named by its nearest town ("Somewhere 12 mi NW of Kovel, Ukraine"), or "Somewhere remote in <country>" plus the nearest town when nothing is within 40 miles.
-- **Context:** local time and sunrise/sunset, weather and elevation ([Open-Meteo](https://open-meteo.com)), the nearest Wikipedia article, the distance from the last stop, and milestones like a first visit to a country.
+- **Context:** local time and sunrise/sunset, weather and elevation ([Open-Meteo](https://open-meteo.com)), the nearest Wikipedia article, the distance from the last stop, and milestones (`lib/milestones.js`): a first visit to a country, US state or continent, every 25 countries, all 50 states, a finished trip, and records like farthest north, highest, coldest and hottest yet.
 - **Profile:** the avatar is the latest image, the bio lists the recent journey and running totals, and the banner is a map of the recent route.
 - **Weekly recap:** on Sunday evening it posts a collage of the week's best images, a route map, and stats.
 
@@ -48,14 +51,22 @@ To backfill the stop log from every post the bot has made (so stop counts, count
 ```bash
 node populate_history.js
 ```
-Stops and run state are stored in `randommap.db` (SQLite, using Node's built-in `node:sqlite`, so Node 22.13+ is needed). If you skip the backfill, the database is seeded from the old `location_history.json` instead.
+Stops and run state are stored in `randommap.db` (SQLite, using Node's built-in `node:sqlite`, so Node 22.13+ is needed). Each stop also keeps its post text and links, weather, local time, Wikipedia article and trip, so the website doesn't need Bluesky for them; new columns are added to an existing database automatically. If you skip the backfill, the database is seeded from the old `location_history.json` instead.
 
 ## Running the bot
 ```bash
 node app.js            # a normal run
 node app.js --dry-run  # everything except posting to Bluesky or saving state; images land in ./assets
 ```
-Extra flags for testing: `--video`, `--recap` and `--banner` force those features on for that run. Tunables (probabilities, distances, thresholds) live in `lib/config.js`.
+Extra flags for testing: `--video`, `--recap` and `--banner` force those features on for that run, and `--at=LAT,LON[,ZOOM]` goes to an exact spot. Tunables (probabilities, distances, thresholds) live in `lib/config.js`.
+
+The stop is saved to the database right after the post goes up, before the slower video replies, so a crash or reboot mid-run can't lose it.
+
+## Tests
+```bash
+npm test
+```
+Covers post text (trimming, link offsets, place names), the journey (walks and ferries land on land, trips advance and finish), milestones and the database. No network or API keys needed.
 
 ## Map data
 `data/` is generated by `scripts/build_geodata.js` (see that file to regenerate it) from:
