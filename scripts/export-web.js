@@ -51,6 +51,8 @@ const { haversineMi } = require(path.join(ROOT, 'lib', 'geo.js'))
 const { findLookalikes } = require(path.join(ROOT, 'lib', 'lookalikes.js'))
 const { passportState, states: usStates } = require(path.join(ROOT, 'lib', 'states.js'))
 const { describeWeather } = require(path.join(ROOT, 'lib', 'context.js'))
+const config = require(path.join(ROOT, 'lib', 'config.js'))
+const trips = require(path.join(ROOT, 'lib', 'trips.js'))
 const FEATURES = path.join(ROOT, 'tmp', 'image-features.json')
 // Same lookup the bot uses (territories sharing a parent's code get the parent's name).
 const countryName = { get: nameForCode }
@@ -363,8 +365,37 @@ const buildStats = (visits, generatedAt) => {
     continents,
     topCountries: countryStops.slice(0, 12),
     landmarks: visits.filter((v) => v.landmark).map((v) => ({ ...ref(v), landmark: v.landmark })),
+    trips: buildTrips(visits, ref),
     conditions: buildConditions(visits, ref),
   }
+}
+
+// Themed trips (lib/trips.js), newest first: each run of consecutive stops
+// on the same trip, and whether it made it to the end.
+const buildTrips = (visits, ref) => {
+  const out = []
+  for (let i = 0; i < visits.length; i++) {
+    const id = visits[i].trip
+    if (!id || (i > 0 && visits[i - 1].trip === id)) continue
+    let j = i
+    while (j + 1 < visits.length && visits[j + 1].trip === id) j++
+    const route = trips.find((t) => t.id === id)
+    const last = visits[j]
+    const end = route?.waypoints.at(-1)
+    out.push({
+      id,
+      name: route?.name || id,
+      end: route?.end || null,
+      stops: j - i + 1,
+      from: ref(visits[i]),
+      to: ref(last),
+      finished: !!end && haversineMi(last.lat, last.lon, end[0], end[1]) <= config.TRIP_ARRIVE_MI,
+      // Still going if it's the latest stop and hasn't finished.
+      ongoing: j === visits.length - 1,
+    })
+  }
+  for (const t of out) if (t.finished) t.ongoing = false
+  return out.reverse()
 }
 
 // Sky conditions at each stop, from the stops that recorded them.
@@ -674,6 +705,7 @@ const main = async () => {
       localTime: v.local_time || null,
       article: v.article_url ? { title: v.article_title, url: v.article_url } : null,
       streetview: v.streetview == null ? null : !!v.streetview,
+      trip: v.trip ? { id: v.trip, name: trips.find((t) => t.id === v.trip)?.name || v.trip } : null,
       ...stopMedia(v, post),
       lookalikes: lookalikes.get(v.n) || [],
       prev: i > 0 ? visits[i - 1].n : null,

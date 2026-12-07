@@ -52,6 +52,30 @@ function Sky({ c }) {
   )
 }
 
+/** Themed trips: named routes the bot followed for a few days. */
+function Trips({ trips, currentN }) {
+  return (
+    <section className="space-y-3">
+      <H2 emoji="🗺️">Trips</H2>
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {trips.map((t) => (
+          <li key={`${t.id}-${t.from.n}`} className={`${CARD} px-4 py-3 text-sm space-y-1`}>
+            <div className="flex items-center justify-between gap-2">
+              <strong>{t.name}</strong>
+              <span className="shrink-0 text-xs text-slate-500 dark:text-gh-muted">
+                {t.ongoing ? 'under way' : t.finished ? `🏁 ${t.stops} stops` : `gave up after ${t.stops} stops`}
+              </span>
+            </div>
+            <div className="truncate">
+              <StopRef s={t.from} currentN={currentN} /> → <StopRef s={t.to} currentN={currentN} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 const StopRef = ({ s, currentN }) => (
   <Link to={s.n === currentN ? '/' : `/stop/${s.n}`} className="hover:text-route">
     {s.name} <span aria-hidden="true">{flag(s.cc)}</span>
@@ -281,6 +305,8 @@ export default function StatsPage({ journey }) {
       {s.weather?.length > 1 && <WeatherCharts weather={s.weather} journey={journey} />}
 
       {s.conditions && <Sky c={s.conditions} />}
+
+      {s.trips?.length > 0 && <Trips trips={s.trips} currentN={currentN} />}
 
       <section className="grid gap-8 md:grid-cols-2">
         <div className="space-y-3">

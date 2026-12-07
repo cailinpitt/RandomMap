@@ -35,7 +35,7 @@ const {
   statesVisited,
   visitCount,
 } = require('./lib/history')
-const { candidates, isOverland, legFrom } = require('./lib/journey')
+const { advanceTrip, candidates, isOverland, legFrom } = require('./lib/journey')
 const { countryAt } = require('./lib/land')
 const { nearestTown } = require('./lib/places')
 const { passportState } = require('./lib/states')
@@ -150,7 +150,8 @@ const findStop = async (lastTwo, options) => {
     runEvent.tries = attempt
     const zoom = stop.zoom || getRandomIntInRange(...config.ZOOM_RANGE)
     const label = stop.landmark || stop.country?.name || 'unknown'
-    console.log(`Try ${attempt}: ${stop.leg} → ${label} (${stop.lat.toFixed(4)}, ${stop.lon.toFixed(4)}) z${zoom}`)
+    const trip = stop.trip ? ` [trip: ${stop.trip}${stop.tripStart ? ', start' : ''}]` : ''
+    console.log(`Try ${attempt}: ${stop.leg} → ${label} (${stop.lat.toFixed(4)}, ${stop.lon.toFixed(4)}) z${zoom}${trip}`)
 
     let satellite
     try {
@@ -193,8 +194,11 @@ const run = async () => {
   runEvent.stage = 'find'
   const priorStops = visitCount()
   const lastTwo = recent(2).reverse()
+  const trip = getState('trip', null)
   const found = await findStop(lastTwo, {
+    trip,
     usedLandmarks: lastUsed('landmark'),
+    usedTrips: lastUsed('trip'),
   })
   if (!found) {
     runEvent.outcome = 'no_imagery'
@@ -230,6 +234,10 @@ const run = async () => {
   const leg = legFrom(from, stop)
   const n = priorStops + 1
 
+  // Trip progress.
+  const tripStep = advanceTrip(trip, stop, n)
+  if (tripStep.event) console.log(`Trip ${tripStep.route?.id}: ${tripStep.event}`)
+
   // Milestones
   const milestones = []
   const key = countryCode || countryName
@@ -245,6 +253,7 @@ const run = async () => {
 
   const { text, facets } = buildPost({
     place, stop, countryCode, continent, conditions, article, leg, from, milestones,
+    trip: tripStep,
   })
 
   // --- Media -------------------------------------------------------------------
@@ -279,6 +288,7 @@ const run = async () => {
   runEvent.stage = 'post'
   const posted = await client.post({ text, facets, embed: await client.imagesEmbed(images) })
   runEvent.outcome = 'posted'
+  const onTrip = ['start', 'continue', 'end'].includes(tripStep.event)
   Object.assign(runEvent, {
     n,
     leg: from ? stop.leg : 'start',
@@ -297,6 +307,8 @@ const run = async () => {
     new_country: newCountry,
     us_state: usState?.postal || null,
     new_state: newState,
+    trip: onTrip ? stop.trip : null,
+    trip_event: tripStep.event,
     image_count: images.length,
     streetview: images.length > 3,
     article: !!article,
@@ -333,6 +345,7 @@ const run = async () => {
     articleTitle: article?.title || null,
     articleUrl: article?.url || null,
     streetview: images.length > 3,
+    trip: onTrip ? stop.trip : null,
     postText: text,
     postLinks: linksOf(facets),
   }
@@ -341,10 +354,12 @@ const run = async () => {
   runEvent.countries_total = countries.size
   if (!DRY_RUN) {
     addVisit(visit)
+    setState('trip', tripStep.state)
     await saveThumb(n, satelliteJpeg)
     pruneThumbs()
   } else {
     console.log('\nVisit record:', JSON.stringify(visit))
+    console.log('Trip state:', JSON.stringify(tripStep.state))
   }
 
   // --- Replies: zoom-in video, then and now ------------------------------------
