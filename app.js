@@ -29,6 +29,7 @@ const {
   addVisit,
   countriesVisited,
   getState,
+  lastUsed,
   recent,
   setState,
   statesVisited,
@@ -136,14 +137,14 @@ const postThenNowReply = async ({ lat, lon, zoom, place, posted, parent }) => {
 }
 
 /** Try candidate stops until one has interesting imagery. `lastTwo` is oldest first. */
-const findStop = async (lastTwo) => {
+const findStop = async (lastTwo, options) => {
   const at = process.argv.find((a) => a.startsWith('--at='))
   const gen = at
     ? (function* () {
         const [lat, lon, zoom] = at.slice(5).split(',').map(Number)
         while (true) yield { lat, lon, zoom: zoom || undefined, leg: 'flight', country: countryAt(lat, lon) }
       })()
-    : candidates(lastTwo)
+    : candidates(lastTwo, options)
   for (let attempt = 1; attempt <= config.MAX_LOCATION_TRIES; attempt++) {
     const stop = gen.next().value
     runEvent.tries = attempt
@@ -192,7 +193,9 @@ const run = async () => {
   runEvent.stage = 'find'
   const priorStops = visitCount()
   const lastTwo = recent(2).reverse()
-  const found = await findStop(lastTwo)
+  const found = await findStop(lastTwo, {
+    usedLandmarks: lastUsed('landmark'),
+  })
   if (!found) {
     runEvent.outcome = 'no_imagery'
     console.log('No location with good imagery after retries, aborting run')
