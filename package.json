@@ -11,7 +11,7 @@
   "scripts": {
     "start": "node app.js",
     "dry-run": "node app.js --dry-run",
-    "test": "node --test test/"
+    "test": "node --test 'test/*.test.js'"
   },
   "repository": {
     "type": "git",
