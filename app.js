@@ -175,6 +175,14 @@ const findStop = async (lastTwo) => {
   return null
 }
 
+// Bluesky link facets as stored with the stop: [{ start, end, uri }].
+const linksOf = (facets) =>
+  facets.flatMap((f) =>
+    f.features
+      .filter((x) => x.$type === 'app.bsky.richtext.facet#link')
+      .map((x) => ({ start: f.index.byteStart, end: f.index.byteEnd, uri: x.uri }))
+  )
+
 const run = async () => {
   cleanup(config.ASSET_DIR)
   fs.ensureDirSync(config.ASSET_DIR)
@@ -316,6 +324,14 @@ const run = async () => {
     elevationFt: conditions?.elevationFt != null ? Math.round(conditions.elevationFt) : null,
     timestamp: Date.now(),
     uri: posted?.uri || null,
+    weatherCode: conditions?.weatherCode ?? null,
+    isDay: conditions ? conditions.isDay : null,
+    localTime: conditions ? new Date(conditions.localNow).toISOString().slice(0, 16) : null,
+    articleTitle: article?.title || null,
+    articleUrl: article?.url || null,
+    streetview: images.length > 3,
+    postText: text,
+    postLinks: linksOf(facets),
   }
   const recentVisits = [visit, ...recent(config.JOURNEY_LENGTH - 1)]
   if (key) countries.add(key)

@@ -20,6 +20,9 @@
 // Lookalikes and colors come from tmp/image-features.json
 // (scripts/image-features.js); stops without features just go without.
 //
+// Post text and links come from the database for stops posted since the bot
+// started saving them (visits.post_text); older stops use the Bluesky copy.
+//
 // Images and videos: the archived copies on R2 (scripts/sync-media.js) for
 // stops that have been synced; otherwise the copies Bluesky already hosts for
 // each post, looked up via the public API and cached in
@@ -47,6 +50,7 @@ const { countryName: nameForCode } = require(path.join(ROOT, 'lib', 'land.js'))
 const { haversineMi } = require(path.join(ROOT, 'lib', 'geo.js'))
 const { findLookalikes } = require(path.join(ROOT, 'lib', 'lookalikes.js'))
 const { passportState, states: usStates } = require(path.join(ROOT, 'lib', 'states.js'))
+const { describeWeather } = require(path.join(ROOT, 'lib', 'context.js'))
 const FEATURES = path.join(ROOT, 'tmp', 'image-features.json')
 // Same lookup the bot uses (territories sharing a parent's code get the parent's name).
 const countryName = { get: nameForCode }
@@ -357,6 +361,28 @@ const buildStats = (visits, generatedAt) => {
     continents,
     topCountries: countryStops.slice(0, 12),
     landmarks: visits.filter((v) => v.landmark).map((v) => ({ ...ref(v), landmark: v.landmark })),
+    conditions: buildConditions(visits, ref),
+  }
+}
+
+// Sky conditions at each stop, from the stops that recorded them.
+const buildConditions = (visits, ref) => {
+  const have = visits.filter((v) => v.weather_code != null)
+  if (!have.length) return null
+  const kinds = new Map()
+  for (const v of have) {
+    const w = describeWeather(v.weather_code, !!v.is_day)
+    const key = w.text || 'unknown'
+    const k = kinds.get(key) || { text: key, emoji: describeWeather(v.weather_code, true).emoji, stops: 0 }
+    k.stops++
+    kinds.set(key, k)
+  }
+  return {
+    since: ref(have[0]),
+    stops: have.length,
+    day: have.filter((v) => v.is_day).length,
+    night: have.filter((v) => v.is_day === 0).length,
+    weather: [...kinds.values()].sort((a, b) => b.stops - a.stops),
   }
 }
 
@@ -499,7 +525,8 @@ const main = async () => {
   console.log(`Exporting ${visits.length} stops from ${DB}`)
 
   const cache = loadCache()
-  await fetchPosts(visits.map((v) => v.uri), cache)
+  // Stops with their text saved and their images archived need nothing from Bluesky.
+  await fetchPosts(visits.filter((v) => !(v.post_text && archived.has(v.n))).map((v) => v.uri), cache)
   const did = visits.find((v) => v.uri)?.uri.split('/')[2]
   if (did) await fetchVideoReplies(did, cache)
   if (did) {
@@ -637,8 +664,14 @@ const main = async () => {
       post: v.uri
         ? `https://bsky.app/profile/${v.uri.split('/')[2]}/post/${v.uri.split('/').pop()}`
         : null,
-      text: post?.text || null,
-      links: post?.links || [],
+      text: v.post_text || post?.text || null,
+      links: v.post_links ? JSON.parse(v.post_links) : post?.links || [],
+      // Recorded from when the bot started saving them; null before.
+      weather: v.weather_code != null ? { code: v.weather_code, ...describeWeather(v.weather_code, !!v.is_day) } : null,
+      isDay: v.is_day == null ? null : !!v.is_day,
+      localTime: v.local_time || null,
+      article: v.article_url ? { title: v.article_title, url: v.article_url } : null,
+      streetview: v.streetview == null ? null : !!v.streetview,
       ...stopMedia(v, post),
       lookalikes: lookalikes.get(v.n) || [],
       prev: i > 0 ? visits[i - 1].n : null,

@@ -24,6 +24,34 @@ function Big({ label, value, sub }) {
   )
 }
 
+/** What the sky was doing at each stop. */
+function Sky({ c }) {
+  const max = Math.max(...c.weather.map((w) => w.stops))
+  return (
+    <section className="space-y-3">
+      <H2 emoji="🌤️">Sky at each stop</H2>
+      <div className={`${CARD} p-4 space-y-3 text-sm`}>
+        <p>
+          Of {num(c.stops)} stops, <strong>{num(c.day)}</strong> were in daylight and <strong>{num(c.night)}</strong> at night.
+        </p>
+        <ul className="space-y-1.5">
+          {c.weather.map((w) => (
+            <li key={w.text} className="flex items-center gap-2">
+              <span className="w-5 shrink-0 text-center" aria-hidden="true">{w.emoji}</span>
+              <span className="w-40 shrink-0 capitalize">{w.text}</span>
+              <span className="h-2 rounded-full bg-route/70" style={{ width: `${Math.max(2, (w.stops / max) * 60)}%` }} />
+              <span className="tabular-nums text-slate-500 dark:text-gh-muted">{num(w.stops)}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-slate-500 dark:text-gh-muted">
+          Recorded from stop #{num(c.since.n)} ({dateLabel(c.since.t)}) on.
+        </p>
+      </div>
+    </section>
+  )
+}
+
 const StopRef = ({ s, currentN }) => (
   <Link to={s.n === currentN ? '/' : `/stop/${s.n}`} className="hover:text-route">
     {s.name} <span aria-hidden="true">{flag(s.cc)}</span>
@@ -244,6 +272,8 @@ export default function StatsPage({ journey }) {
       </section>
 
       {s.weather?.length > 1 && <WeatherCharts weather={s.weather} journey={journey} />}
+
+      {s.conditions && <Sky c={s.conditions} />}
 
       <section className="grid gap-8 md:grid-cols-2">
         <div className="space-y-3">
