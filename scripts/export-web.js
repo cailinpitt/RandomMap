@@ -706,6 +706,7 @@ const main = async () => {
       article: v.article_url ? { title: v.article_title, url: v.article_url } : null,
       streetview: v.streetview == null ? null : !!v.streetview,
       trip: v.trip ? { id: v.trip, name: trips.find((t) => t.id === v.trip)?.name || v.trip } : null,
+      revisitOf: v.revisit_of || null,
       ...stopMedia(v, post),
       lookalikes: lookalikes.get(v.n) || [],
       prev: i > 0 ? visits[i - 1].n : null,

@@ -30,17 +30,19 @@ const {
   countriesVisited,
   getState,
   lastUsed,
+  nearestVisit,
   recent,
   setState,
   statesVisited,
   visitCount,
 } = require('./lib/history')
 const { advanceTrip, candidates, isOverland, legFrom } = require('./lib/journey')
+const { buildSideBySide } = require('./lib/revisit')
 const { countryAt } = require('./lib/land')
 const { nearestTown } = require('./lib/places')
 const { passportState } = require('./lib/states')
 const { buildRecap, markRecapDone, pruneThumbs, recapDue, saveThumb } = require('./lib/recap')
-const { buildBio, buildPost, describePlace, distanceText, num } = require('./lib/text')
+const { buildBio, buildPost, describePlace, distanceText, monthYear, num } = require('./lib/text')
 const { buildZoomVideo, hasFfmpeg } = require('./lib/video')
 const { buildCrossfade, findThenNow } = require('./lib/thenNow')
 const telemetry = require('./lib/telemetry')
@@ -121,7 +123,7 @@ const postThenNowReply = async ({ lat, lon, zoom, place, posted, parent }) => {
       alt: `Satellite imagery of ${place.label} in ${pair.thenYear}, fading to ${pair.nowYear}`,
     })
     const root = { uri: posted.uri, cid: posted.cid }
-    await client.post({
+    const reply = await client.post({
       text: `🕰️ Then and now: ${pair.thenYear} → ${pair.nowYear}\n${pair.credit}`,
       facets: [],
       embed,
@@ -130,9 +132,44 @@ const postThenNowReply = async ({ lat, lon, zoom, place, posted, parent }) => {
     runEvent.thennow_posted = true
     runEvent.thennow_source = pair.source
     runEvent.thennow_years = `${pair.thenYear}-${pair.nowYear}`
+    return reply
   } catch (err) {
     runEvent.thennow_failed = true
     console.log('Then/now reply failed:', err.message)
+    return null
+  }
+}
+
+// "Been here before": the old stop's image beside this one's, as a reply at
+// the end of the thread (under `parent`, the last reply, if any).
+const postRevisitReply = async ({ revisit, satelliteJpeg, posted, parent }) => {
+  try {
+    const pair = await buildSideBySide(revisit.visit.n, satelliteJpeg)
+    if (!pair) {
+      console.log(`No archived image for stop #${revisit.visit.n}, skipping revisit reply`)
+      return null
+    }
+    await fs.writeFile(config.ASSET_DIR + 'revisit.jpg', pair.buffer)
+    const when = monthYear(revisit.visit.timestamp)
+    const embed = await client.imagesEmbed([
+      {
+        ...pair,
+        alt: `Two satellite images side by side: stop #${num(revisit.visit.n)} (${revisit.visit.locationName}) in ${when} on the left, and this stop, ${distanceText(revisit.mi)} away, on the right`,
+      },
+    ])
+    const root = { uri: posted.uri, cid: posted.cid }
+    const reply = await client.post({
+      text: `📍 Been here before: stop #${num(revisit.visit.n)}, ${when} (left), and now (right)`,
+      facets: [],
+      embed,
+      reply: { root, parent: parent ? { uri: parent.uri, cid: parent.cid } : root },
+    })
+    runEvent.revisit_posted = true
+    return reply
+  } catch (err) {
+    runEvent.revisit_failed = true
+    console.log('Revisit reply failed:', err.message)
+    return null
   }
 }
 
@@ -234,9 +271,11 @@ const run = async () => {
   const leg = legFrom(from, stop)
   const n = priorStops + 1
 
-  // Trip progress.
+  // Trip progress, and whether this is near an old stop.
   const tripStep = advanceTrip(trip, stop, n)
   if (tripStep.event) console.log(`Trip ${tripStep.route?.id}: ${tripStep.event}`)
+  const revisit = priorStops ? nearestVisit(lat, lon, config.REVISIT_MAX_MI, n - config.REVISIT_MIN_STOPS_AGO) : null
+  if (revisit) console.log(`Near stop #${revisit.visit.n} (${revisit.mi.toFixed(1)} mi)`)
 
   // Milestones
   const milestones = []
@@ -253,7 +292,7 @@ const run = async () => {
 
   const { text, facets } = buildPost({
     place, stop, countryCode, continent, conditions, article, leg, from, milestones,
-    trip: tripStep,
+    trip: tripStep, revisit,
   })
 
   // --- Media -------------------------------------------------------------------
@@ -309,6 +348,7 @@ const run = async () => {
     new_state: newState,
     trip: onTrip ? stop.trip : null,
     trip_event: tripStep.event,
+    revisit_of: revisit?.visit.n ?? null,
     image_count: images.length,
     streetview: images.length > 3,
     article: !!article,
@@ -346,6 +386,7 @@ const run = async () => {
     articleUrl: article?.url || null,
     streetview: images.length > 3,
     trip: onTrip ? stop.trip : null,
+    revisitOf: revisit?.visit.n ?? null,
     postText: text,
     postLinks: linksOf(facets),
   }
@@ -362,16 +403,16 @@ const run = async () => {
     console.log('Trip state:', JSON.stringify(tripStep.state))
   }
 
-  // --- Replies: zoom-in video, then and now ------------------------------------
-  // Bluesky posts can't mix images and video, so these go in replies, the
-  // then/now under the video if there is one. A failure here never affects
-  // the main post.
+  // --- Replies: zoom-in video, then and now, been here before -------------------
+  // Bluesky posts can't mix images and video, so these go in replies, each
+  // under the one before. A failure here never affects the main post.
   runEvent.stage = 'replies'
-  let videoReply = null
+  let last = null
   if (args.has('--video') || Math.random() < config.VIDEO_PROBABILITY) {
-    videoReply = await postVideoReply({ lat, lon, zoom, place, posted })
+    last = (await postVideoReply({ lat, lon, zoom, place, posted })) || last
   }
-  await postThenNowReply({ lat, lon, zoom, place, posted, parent: videoReply })
+  last = (await postThenNowReply({ lat, lon, zoom, place, posted, parent: last })) || last
+  if (revisit) await postRevisitReply({ revisit, satelliteJpeg, posted, parent: last })
 
   // --- Profile -----------------------------------------------------------------
   runEvent.stage = 'profile'
