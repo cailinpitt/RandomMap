@@ -1,5 +1,6 @@
 import maplibregl from '../lib/maplibre.js'
 import { useEffect, useRef } from 'react'
+import { isOverland } from '../lib/data.js'
 import { nightFeatures, subsolarPoint } from '../lib/sun.js'
 import { useDark } from '../lib/theme.js'
 
@@ -51,7 +52,7 @@ const routeFeatures = (stops) => {
   for (let i = 1; i < recent.length; i++) {
     const a = recent[i - 1]
     const b = recent[i]
-    const walk = b.leg === 'walk'
+    const walk = isOverland(b.leg)
     features.push({
       type: 'Feature',
       properties: { walk, age: recent.length - 1 - i },
@@ -154,7 +155,7 @@ const replayData = (stops) => {
   stops.forEach((s, i) => {
     points.push({ type: 'Feature', properties: { i }, geometry: { type: 'Point', coordinates: [s.lon, s.lat] } })
     if (i === 0) return
-    const walk = s.leg === 'walk'
+    const walk = isOverland(s.leg)
     lines.push({
       type: 'Feature',
       properties: { i, walk },

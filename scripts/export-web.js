@@ -55,7 +55,7 @@ const FEATURES = path.join(ROOT, 'tmp', 'image-features.json')
 // Same lookup the bot uses (territories sharing a parent's code get the parent's name).
 const countryName = { get: nameForCode }
 
-const LEG_CODES = { start: 's', walk: 'w', flight: 'f', landmark: 'l', antipode: 'a' }
+const LEG_CODES = { start: 's', walk: 'w', flight: 'f', landmark: 'l', antipode: 'a', ferry: 'b' }
 
 // --- Bluesky post lookups (text + image URLs) -----------------------------------
 
@@ -286,6 +286,7 @@ const buildStats = (visits, generatedAt) => {
     flight: { count: 0, mi: 0 },
     landmark: { count: 0, mi: 0 },
     antipode: { count: 0, mi: 0 },
+    ferry: { count: 0, mi: 0 },
   }
   let longestFlight = null
   let longestWalk = null
@@ -299,10 +300,11 @@ const buildStats = (visits, generatedAt) => {
     legs[leg].count++
     legs[leg].mi += mi
     const hop = { mi: Math.round(mi), from: ref(a), to: ref(b) }
-    if (leg !== 'walk' && leg !== 'teleport' && (!longestFlight || mi > longestFlight.mi)) longestFlight = hop
+    const overland = leg === 'walk' || leg === 'ferry'
+    if (!overland && leg !== 'teleport' && (!longestFlight || mi > longestFlight.mi)) longestFlight = hop
     if (leg === 'walk' && (!longestWalk || mi > longestWalk.mi)) longestWalk = hop
-    // Longest run of consecutive overland stops.
-    streak = leg === 'walk' ? streak + 1 : 0
+    // Longest run of consecutive overland stops (ferries included).
+    streak = overland ? streak + 1 : 0
     if (streak && (!bestStreak || streak > bestStreak.stops)) {
       bestStreak = { stops: streak, from: ref(visits[i - streak]), to: ref(b) }
     }

@@ -35,7 +35,7 @@ const {
   statesVisited,
   visitCount,
 } = require('./lib/history')
-const { candidates, legFrom } = require('./lib/journey')
+const { candidates, isOverland, legFrom } = require('./lib/journey')
 const { countryAt } = require('./lib/land')
 const { nearestTown } = require('./lib/places')
 const { passportState } = require('./lib/states')
@@ -369,7 +369,7 @@ const run = async () => {
   let banner = null
   // Rebuild early after a jump (flight, landmark, antipode) so the banner
   // doesn't keep showing the old region for up to BANNER_REBUILD_EVERY hours.
-  const jumped = visit.leg !== 'walk'
+  const jumped = !isOverland(visit.leg)
   if (bannerRebuildDue(jumped)) {
     console.log(`Rebuilding journey banner (${recentVisits.length} stops)`)
     banner = await buildBanner(recentVisits)

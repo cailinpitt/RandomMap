@@ -171,7 +171,8 @@ export default function StatsPage({ journey }) {
   const currentN = journey.stops.at(-1).n
   const { totals } = journey
   const earthLaps = s.totalMi / 24901
-  const journeyLegs = s.legs.walk.count + s.legs.flight.count + s.legs.landmark.count + s.legs.antipode.count
+  const ferries = s.legs.ferry || { count: 0, mi: 0 }
+  const journeyLegs = s.legs.walk.count + ferries.count + s.legs.flight.count + s.legs.landmark.count + s.legs.antipode.count
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-6 space-y-8">
@@ -207,7 +208,13 @@ export default function StatsPage({ journey }) {
             {s.journeySince && (
               <p>
                 Since then it’s been on a journey: <strong>{num(s.legs.walk.count)}</strong> walks (
-                {num(s.legs.walk.mi)} mi), <strong>{num(s.legs.flight.count)}</strong> flights ({num(s.legs.flight.mi)} mi)
+                {num(s.legs.walk.mi)} mi),{' '}
+                {ferries.count > 0 && (
+                  <>
+                    <strong>{num(ferries.count)}</strong> ferr{ferries.count === 1 ? 'y' : 'ies'} ({num(ferries.mi)} mi),{' '}
+                  </>
+                )}
+                <strong>{num(s.legs.flight.count)}</strong> flights ({num(s.legs.flight.mi)} mi)
                 {s.legs.landmark.count > 0 && (
                   <>
                     , <strong>{num(s.legs.landmark.count)}</strong> landmark trip{s.legs.landmark.count === 1 ? '' : 's'}

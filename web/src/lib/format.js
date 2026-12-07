@@ -25,7 +25,7 @@ export const dateTimeLabel = (unixSeconds) =>
     month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit',
   })
 
-export const LEG_EMOJI = { start: '🚩', walk: '🧭', flight: '✈️', landmark: '✨', antipode: '🔄' }
+export const LEG_EMOJI = { start: '🚩', walk: '🧭', flight: '✈️', landmark: '✨', antipode: '🔄', ferry: '⛴️' }
 
 // Same dot colors as the bot's bio ("Recent Journey").
 export const RECENT_DOTS = ['🔴', '🟠', '🟡', '🟢', '🔵', '🟣', '⚫', '⚫']

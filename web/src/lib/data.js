@@ -16,7 +16,10 @@ const getJSON = (path) => {
   return cache.get(path)
 }
 
-export const LEGS = { s: 'start', w: 'walk', f: 'flight', l: 'landmark', a: 'antipode' }
+export const LEGS = { s: 'start', w: 'walk', f: 'flight', l: 'landmark', a: 'antipode', b: 'ferry' }
+
+// Legs that carry on from the last stop rather than jumping somewhere new.
+export const isOverland = (leg) => leg === 'walk' || leg === 'ferry'
 
 /** { generatedAt, totals, stops: [{ n, lat, lon, name, cc, leg, t }] } */
 export const loadJourney = async () => {

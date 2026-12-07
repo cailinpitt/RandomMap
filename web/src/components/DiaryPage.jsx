@@ -30,6 +30,7 @@ const story = (w, ongoing) => {
   } else {
     const legs = []
     if (w.legs.walk) legs.push(`walked ${w.legs.walk.count} legs (${mi(w.legs.walk.mi)})`)
+    if (w.legs.ferry) legs.push(`took ${w.legs.ferry.count} ferr${w.legs.ferry.count === 1 ? 'y' : 'ies'} (${mi(w.legs.ferry.mi)})`)
     if (w.legs.flight) legs.push(`caught ${w.legs.flight.count} flight${w.legs.flight.count === 1 ? '' : 's'} (${mi(w.legs.flight.mi)})`)
     for (const l of w.landmarks) legs.push(`made a special stop at ${l.landmark}`)
     if (w.legs.antipode) legs.push('jumped to the opposite side of the planet')
@@ -134,7 +135,7 @@ function RouteSketch({ week }) {
       ctx.lineCap = 'round'
       ctx.lineJoin = 'round'
       for (let i = 1; i < pts.length; i++) {
-        const walk = pts[i][2] === 'w'
+        const walk = pts[i][2] === 'w' || pts[i][2] === 'b'
         ctx.strokeStyle = walk ? '#d9480f' : 'rgba(217, 72, 15, 0.35)'
         ctx.lineWidth = walk ? 2 : 1
         ctx.setLineDash(walk ? [] : [3, 3])
