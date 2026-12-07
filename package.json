@@ -10,7 +10,8 @@
   },
   "scripts": {
     "start": "node app.js",
-    "dry-run": "node app.js --dry-run"
+    "dry-run": "node app.js --dry-run",
+    "test": "node --test test/"
   },
   "repository": {
     "type": "git",
