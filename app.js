@@ -45,7 +45,7 @@ const { countryAt } = require('./lib/land')
 const { nearestTown } = require('./lib/places')
 const { passportState } = require('./lib/states')
 const { buildRecap, markRecapDone, pruneThumbs, recapDue, saveThumb } = require('./lib/recap')
-const { buildBio, buildPost, describePlace, distanceText, monthYear, num } = require('./lib/text')
+const { buildBio, buildPost, describePlace, distanceText, monthYear, num, stopLink, toRichText } = require('./lib/text')
 const { buildZoomVideo, hasFfmpeg } = require('./lib/video')
 const { buildCrossfade, findThenNow } = require('./lib/thenNow')
 const telemetry = require('./lib/telemetry')
@@ -161,9 +161,14 @@ const postRevisitReply = async ({ revisit, satelliteJpeg, posted, parent }) => {
       },
     ])
     const root = { uri: posted.uri, cid: posted.cid }
+    const { text, facets } = toRichText([
+      { text: '📍 Been here before: ' },
+      stopLink(revisit.visit.n),
+      { text: `, ${when} (left), and now (right)` },
+    ])
     const reply = await client.post({
-      text: `📍 Been here before: stop #${num(revisit.visit.n)}, ${when} (left), and now (right)`,
-      facets: [],
+      text,
+      facets,
       embed,
       reply: { root, parent: parent ? { uri: parent.uri, cid: parent.cid } : root },
     })

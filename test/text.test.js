@@ -47,7 +47,7 @@ test('posts that would run long are trimmed to 300 graphemes, keeping the headli
   assert.ok(graphemes(text) <= 300, `${graphemes(text)} graphemes`)
   assert.ok(text.startsWith(base.place.title))
   assert.ok(text.includes('47.45679, 8.45679'))
-  for (const f of facets) assert.ok(['47.45679, 8.45679', base.article.title].includes(linkText(text, f)))
+  for (const f of facets) assert.ok(['47.45679, 8.45679', base.article.title, 'stop #1,234'].includes(linkText(text, f)))
   // Milestones outrank the weather and the flavor emoji.
   assert.ok(text.includes('First visit to Switzerland'))
 })
@@ -62,6 +62,16 @@ test('ferry, trip and revisit lines', () => {
   assert.match(text, /⛴️ Took a ferry 123 mi NW from the last stop \(near Bern, Switzerland\)/)
   assert.match(text, /🗺️ New trip: Along the Danube, 1,500 mi to the Black Sea/)
   assert.match(text, /📍 Back near stop #1,234 from March 2026 \(3\.3 mi away\)/)
+})
+
+test('the revisit line links the old stop to its page', () => {
+  const { text, facets } = buildPost({
+    ...base,
+    revisit: { visit: { n: 1234, timestamp: Date.parse('2026-03-15T00:00:00Z') }, mi: 3.25 },
+  })
+  const link = facets.find((f) => f.features[0].uri === 'https://randommap.fyi/stop/1234')
+  assert.ok(link, 'no link to the stop')
+  assert.equal(linkText(text, link), 'stop #1,234')
 })
 
 const town = (over) => ({
