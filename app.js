@@ -25,7 +25,15 @@ const {
   toPostableJpeg,
 } = require('./lib/google')
 const { haversineMi } = require('./lib/geo')
-const { addVisit, countriesVisited, getState, recent, setState, statesVisited, visitCount } = require('./lib/history')
+const {
+  addVisit,
+  countriesVisited,
+  getState,
+  recent,
+  setState,
+  statesVisited,
+  visitCount,
+} = require('./lib/history')
 const { candidates, legFrom } = require('./lib/journey')
 const { countryAt } = require('./lib/land')
 const { nearestTown } = require('./lib/places')
@@ -286,7 +294,10 @@ const run = async () => {
     elevation_ft: conditions?.elevationFt != null ? Math.round(conditions.elevationFt) : null,
   })
 
-  // --- Record the stop (only once the post succeeded) ---------------------------
+  // --- Record the stop, straight after the post --------------------------------
+  // Before any slow extras (videos take minutes), so a crash or reboot after
+  // posting can't leave a live post the database doesn't know about.
+  runEvent.stage = 'record'
   const visit = {
     n,
     lat,
@@ -306,16 +317,6 @@ const run = async () => {
     timestamp: Date.now(),
     uri: posted?.uri || null,
   }
-  // --- Zoom-in video, as a reply under the image post ---------------------------
-  // Bluesky posts can't mix images and video, so the video goes in a reply.
-  // A failure here never affects the main post.
-  let videoReply = null
-  if (args.has('--video') || Math.random() < config.VIDEO_PROBABILITY) {
-    videoReply = await postVideoReply({ lat, lon, zoom, place, posted })
-  }
-  await postThenNowReply({ lat, lon, zoom, place, posted, parent: videoReply })
-
-  runEvent.stage = 'record'
   const recentVisits = [visit, ...recent(config.JOURNEY_LENGTH - 1)]
   if (key) countries.add(key)
   runEvent.countries_total = countries.size
@@ -326,6 +327,17 @@ const run = async () => {
   } else {
     console.log('\nVisit record:', JSON.stringify(visit))
   }
+
+  // --- Replies: zoom-in video, then and now ------------------------------------
+  // Bluesky posts can't mix images and video, so these go in replies, the
+  // then/now under the video if there is one. A failure here never affects
+  // the main post.
+  runEvent.stage = 'replies'
+  let videoReply = null
+  if (args.has('--video') || Math.random() < config.VIDEO_PROBABILITY) {
+    videoReply = await postVideoReply({ lat, lon, zoom, place, posted })
+  }
+  await postThenNowReply({ lat, lon, zoom, place, posted, parent: videoReply })
 
   // --- Profile -----------------------------------------------------------------
   runEvent.stage = 'profile'
