@@ -545,10 +545,12 @@ const main = async () => {
     const rows = archived.get(v.n) || []
     const images = rows.filter((m) => !['zoom', 'thennow'].includes(m.kind))
     const videos = rows.filter((m) => ['zoom', 'thennow'].includes(m.kind))
+    // Bluesky's copies: the post's images, then those in its views reply.
+    const posted = [...(post?.images || []), ...((v.views_uri && cache[v.views_uri]?.images) || [])]
     return {
       images: images.length
         ? images.map((m) => ({ kind: m.kind, thumb: url(m.thumb), full: url(m.full), original: url(m.original), alt: m.alt, w: m.w, h: m.h }))
-        : (post?.images || []).map((im, j) => ({ kind: imageKind(j, im.alt), ...im })),
+        : posted.map((im, j) => ({ kind: imageKind(j, im.alt), ...im })),
       videos: videos.length
         ? videos.map((m) => ({ kind: m.kind, text: m.caption, alt: m.alt, w: m.w, h: m.h, poster: url(m.thumb), mp4: url(m.full), t: Math.round(m.t / 1000) }))
         : (videosByRoot.get(v.uri) || []).map(({ root, ...video }) => video),
@@ -559,7 +561,10 @@ const main = async () => {
 
   const cache = loadCache()
   // Stops with their text saved and their images archived need nothing from Bluesky.
-  await fetchPosts(visits.filter((v) => !(v.post_text && archived.has(v.n))).map((v) => v.uri), cache)
+  await fetchPosts(
+    visits.filter((v) => !(v.post_text && archived.has(v.n))).flatMap((v) => [v.uri, v.views_uri]),
+    cache
+  )
   const did = visits.find((v) => v.uri)?.uri.split('/')[2]
   if (did) await fetchVideoReplies(did, cache)
   if (did) {

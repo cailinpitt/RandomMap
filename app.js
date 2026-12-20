@@ -35,6 +35,7 @@ const {
   recent,
   records,
   setState,
+  setViewsUri,
   statesVisited,
   visitCount,
 } = require('./lib/history')
@@ -45,7 +46,7 @@ const { countryAt } = require('./lib/land')
 const { nearestTown } = require('./lib/places')
 const { passportState } = require('./lib/states')
 const { buildRecap, markRecapDone, pruneThumbs, recapDue, saveThumb } = require('./lib/recap')
-const { buildBio, buildPost, describePlace, distanceText, monthYear, num, stopLink, toRichText } = require('./lib/text')
+const { VIEWS_TEXT, buildBio, buildPost, describePlace, distanceText, monthYear, num, stopLink, toRichText } = require('./lib/text')
 const { buildZoomVideo, hasFfmpeg } = require('./lib/video')
 const { buildCrossfade, findThenNow } = require('./lib/thenNow')
 const telemetry = require('./lib/telemetry')
@@ -75,8 +76,28 @@ const bannerRebuildDue = (force = false) => {
   return due
 }
 
-// Returns the reply's { uri, cid } so a later reply can chain under it, or null.
-const postVideoReply = async ({ lat, lon, zoom, place, posted }) => {
+// Each reply returns its { uri, cid } so the next can chain under it, or null.
+
+// The other images (labels, locator, street), straight under the satellite post.
+const postViewsReply = async ({ images, posted }) => {
+  try {
+    const root = { uri: posted.uri, cid: posted.cid }
+    const reply = await client.post({
+      text: VIEWS_TEXT,
+      facets: [],
+      embed: await client.imagesEmbed(images),
+      reply: { root, parent: root },
+    })
+    runEvent.views_posted = true
+    return reply
+  } catch (err) {
+    runEvent.views_failed = true
+    console.log('Views reply failed:', err.message)
+    return null
+  }
+}
+
+const postVideoReply = async ({ lat, lon, zoom, place, posted, parent }) => {
   runEvent.video_attempted = true
   if (!(await hasFfmpeg())) {
     runEvent.video_failed = true
@@ -91,12 +112,12 @@ const postVideoReply = async ({ lat, lon, zoom, place, posted }) => {
       ...video,
       alt: `Satellite zoom from orbit down to ${place.label}`,
     })
-    const parent = { uri: posted.uri, cid: posted.cid }
+    const root = { uri: posted.uri, cid: posted.cid }
     const reply = await client.post({
       text: '🎬 Zooming in from orbit',
       facets: [],
       embed,
-      reply: { root: parent, parent },
+      reply: { root, parent: parent ? { uri: parent.uri, cid: parent.cid } : root },
     })
     runEvent.video_posted = true
     return reply
@@ -108,8 +129,8 @@ const postVideoReply = async ({ lat, lon, zoom, place, posted }) => {
 }
 
 // Then-and-now crossfade, as a reply, only when the place visibly changed.
-// `parent` is what it replies under: the zoom video if one was posted (so the
-// thread reads post → zoom → then/now), otherwise the post itself.
+// `parent` is what it replies under: the last reply so far (so the thread reads
+// post → views → zoom → then/now).
 const postThenNowReply = async ({ lat, lon, zoom, place, posted, parent }) => {
   runEvent.thennow_checked = true
   try {
@@ -346,7 +367,9 @@ const run = async () => {
   }
 
   runEvent.stage = 'post'
-  const posted = await client.post({ text, facets, embed: await client.imagesEmbed(images) })
+  // The satellite image goes out alone; the other views follow in a reply.
+  const [satellite, ...views] = images
+  const posted = await client.post({ text, facets, embed: await client.imagesEmbed([satellite]) })
   runEvent.outcome = 'posted'
   const onTrip = ['start', 'continue', 'end'].includes(tripStep.event)
   Object.assign(runEvent, {
@@ -425,13 +448,13 @@ const run = async () => {
     console.log('Trip state:', JSON.stringify(tripStep.state))
   }
 
-  // --- Replies: zoom-in video, then and now, been here before -------------------
-  // Bluesky posts can't mix images and video, so these go in replies, each
-  // under the one before. A failure here never affects the main post.
+  // --- Replies: other views, zoom-in video, then and now, been here before ------
+  // Each goes under the one before. A failure here never affects the main post.
   runEvent.stage = 'replies'
-  let last = null
+  let last = await postViewsReply({ images: views, posted })
+  if (last && !DRY_RUN) setViewsUri(n, last.uri)
   if (args.has('--video') || Math.random() < config.VIDEO_PROBABILITY) {
-    last = (await postVideoReply({ lat, lon, zoom, place, posted })) || last
+    last = (await postVideoReply({ lat, lon, zoom, place, posted, parent: last })) || last
   }
   last = (await postThenNowReply({ lat, lon, zoom, place, posted, parent: last })) || last
   if (revisit) await postRevisitReply({ revisit, satelliteJpeg, posted, parent: last })

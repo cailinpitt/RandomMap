@@ -65,8 +65,8 @@ export default function AboutPage() {
 
       <Section emoji="📸" title="What’s in a post">
         <p>
-          Each post has the satellite view, the same view with labels, and a map showing where in the world it is, plus
-          a street photo if there’s one nearby. It names the closest town (“Somewhere 12 mi NW of Kovel, Ukraine”),
+          Each post is the satellite view. A reply adds the same view with labels and a map showing where in the world it
+          is, plus a street photo if there’s one nearby. The post names the closest town (“Somewhere 12 mi NW of Kovel, Ukraine”),
           gives the local time and weather, and links a nearby Wikipedia article.
         </p>
         <p>

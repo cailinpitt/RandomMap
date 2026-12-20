@@ -75,6 +75,7 @@ All public, no auth, CORS-enabled for the site. Base: https://data.randommap.fyi
 - `weather`, `isDay`, `localTime` (wall clock at the stop), `article`, `streetview`, `trip` and `revisitOf` (an earlier stop within 25 miles) are recorded from December 2026 on; null for older stops.
 - `text`: exactly as posted. First line is the headline, then the coordinates, then context lines (each starting with an emoji: 🧭 distance and direction from the last stop, ⛴️ ferry, ✈️ flight, 🗺️ trip progress, 📍 near an earlier stop, 🏘️ nearest town, 🕓 local time, weather, ⛰️ elevation, 📖 Wikipedia), then a line of flavor emoji.
 - `links`: the post's link facets. `start`/`end` are UTF-8 byte offsets into `text`.
+- `images`: since December 2026 the Bluesky post carries only the satellite image and the others are in its first reply; they're all listed here together.
 - `images[].kind`: `satellite`, `hybrid` (satellite with labels), `locator` (zoomed-out map; a terrain view on older posts), `street` (street-level photo, credited in `alt`). `thumb` is ~400px. `original` (when present) is the file exactly as posted.
 - `videos[].kind`: `zoom` (zoom-in from orbit) or `thennow` (crossfade between old and new imagery; `text` includes the years and imagery credit).
 - `lookalikes`: up to 6 other stops whose satellite images are most alike in color and texture (hue/saturation/brightness histograms plus detail and edge measures), most similar first; stops within 6 of this one are excluded.

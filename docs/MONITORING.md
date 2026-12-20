@@ -34,7 +34,8 @@ Stream labels: `{job="randommap", kind="run"}` and `{job="randommap", kind="back
 | `leg`, `leg_mi`, `landmark` | How it got here (`walk`, `ferry`, `flight`, `landmark`, `antipode`, `start`) and how far |
 | `lat`, `lon`, `location`, `country`, `country_code`, `continent`, `remote`, `town` | Where; `town` is whether the offline nearest-town lookup found one |
 | `zoom`, `score` | Satellite zoom and image detail (entropy, bits) |
-| `image_count`, `video_attempted`, `video_posted`, `video_failed` | Images in the post; whether a zoom-in video reply was attempted and posted |
+| `image_count`, `views_posted`, `views_failed` | Images built for the stop (the post has the first; the rest go in a reply), and whether that reply went out |
+| `video_attempted`, `video_posted`, `video_failed` | Whether a zoom-in video reply was attempted and posted |
 | `streetview`, `article`, `weather` | Whether the post got a Street View photo, a Wikipedia article, and weather |
 | `new_country`, `banner_rebuilt`, `recap_posted` | Milestones and extra work this run |
 | `milestones` | How many milestone lines the post had |

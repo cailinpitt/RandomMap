@@ -12,6 +12,7 @@ const { bluesky } = require('./keys.js')
 const config = require('./lib/config')
 const { cleanLegacyName, replaceAll, visitCount } = require('./lib/history')
 const { countryAt } = require('./lib/land')
+const { VIEWS_TEXT } = require('./lib/text')
 
 const agent = new AtpAgent({ service: bluesky.service })
 
@@ -51,18 +52,24 @@ const populate = async () => {
   console.log(`Fetching all posts from @${bluesky.identifier}...`)
 
   const found = []
+  const viewsByRoot = new Map() // post uri -> the reply with its other images
   let cursor
   do {
     const { data } = await agent.getAuthorFeed({
       actor: agent.assertDid,
       limit: 100,
       cursor,
-      filter: 'posts_no_replies',
+      filter: 'posts_with_replies',
     })
     for (const item of data.feed) {
       if (item.reason) continue // reposts
       if (item.post.author.did !== agent.assertDid) continue
-      const parsed = parsePost(item.post.record.text || '')
+      const { reply, text, embed } = item.post.record
+      if (reply) {
+        if (text === VIEWS_TEXT && embed?.images) viewsByRoot.set(reply.root.uri, item.post.uri)
+        continue
+      }
+      const parsed = parsePost(text || '')
       if (!parsed) continue
       found.push({
         ...parsed,
@@ -94,6 +101,7 @@ const populate = async () => {
       leg: i === 0 ? 'start' : 'flight',
       timestamp: v.timestamp,
       uri: v.uri,
+      viewsUri: viewsByRoot.get(v.uri) ?? null,
     }
   })
 

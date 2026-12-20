@@ -61,3 +61,10 @@ test('records, continents and last uses', () => {
   assert.deepEqual([...history.lastUsed('landmark')], [['Uluru', 1]])
   assert.deepEqual([...history.lastUsed('trip')], [['nile', 2]])
 })
+
+test('the views reply is recorded after the stop', () => {
+  const stop = () => history.recent(10).find((v) => v.n === 2)
+  assert.equal(stop().viewsUri, null)
+  history.setViewsUri(2, 'at://did/app.bsky.feed.post/views')
+  assert.equal(stop().viewsUri, 'at://did/app.bsky.feed.post/views')
+})

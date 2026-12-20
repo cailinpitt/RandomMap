@@ -1,6 +1,6 @@
 // Archive each stop's media from Bluesky into the randommap-data R2 bucket for
-// the website: the post's images, plus any video replies (zoom-in,
-// then-and-now). Same script for the one-time backfill and the hourly run;
+// the website: the images from the post and its views reply, plus any video
+// replies (zoom-in, then-and-now). Same script for the one-time backfill and the hourly run;
 // progress is recorded in the media / media_sync tables, so it resumes.
 //
 //   node scripts/sync-media.js [--limit=N] [--recent-hours=H] [--stage-only]
@@ -33,6 +33,7 @@ const REMOTE = process.env.RCLONE_REMOTE || 'r2randommap-db:randommap-data'
 // Separate staging dirs so a recent-only run and a backfill can run at once.
 const STAGE = path.resolve(process.argv.some((a) => a.startsWith('--recent-hours=')) ? 'tmp/media-stage-recent' : 'tmp/media-stage')
 const BATCH = 40 // stops per upload batch
+const VIEWS_WAIT_MS = 30 * 60e3
 const API = 'https://public.api.bsky.app/xrpc'
 
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}`))
@@ -157,7 +158,7 @@ const main = async () => {
   const db = open()
   const since = RECENT_HOURS ? Date.now() - RECENT_HOURS * 3600e3 : 0
   const visits = db
-    .prepare('SELECT n, uri FROM visits WHERE uri IS NOT NULL AND timestamp >= ? ORDER BY n DESC')
+    .prepare('SELECT n, uri, views_uri, timestamp FROM visits WHERE uri IS NOT NULL AND timestamp >= ? ORDER BY n DESC')
     .all(since)
   if (!visits.length) return console.log('No stops with posts yet')
   const did = visits[0].uri.split('/')[2]
@@ -184,10 +185,10 @@ const main = async () => {
     const batch = todo.slice(i, i + BATCH)
     const rows = []
     const statuses = []
-    // getPosts takes up to 25 uris.
-    for (let j = 0; j < batch.length; j += 25) {
-      const chunk = batch.slice(j, j + 25)
-      const qs = chunk.map((v) => `uris=${encodeURIComponent(v.uri)}`).join('&')
+    // getPosts takes up to 25 uris, and a stop can have two: the post and its views reply.
+    for (let j = 0; j < batch.length; j += 12) {
+      const chunk = batch.slice(j, j + 12)
+      const qs = chunk.flatMap((v) => [v.uri, v.views_uri]).filter(Boolean).map((u) => `uris=${encodeURIComponent(u)}`).join('&')
       let posts
       try {
         ;({ posts } = await getJSON(`${API}/app.bsky.feed.getPosts?${qs}`))
@@ -199,7 +200,14 @@ const main = async () => {
       const byPost = new Map(posts.map((p) => [p.uri, p]))
       for (const v of chunk) {
         const p = byPost.get(v.uri)
-        const images = p?.record.embed?.images || []
+        // Satellite from the post, then the rest from the views reply.
+        const views = byPost.get(v.views_uri)
+        const images = [p, views].flatMap((x) =>
+          (x?.record.embed?.images || []).map((im) => ({ ...im, source: x.uri }))
+        )
+        // A new stop's views reply may not be up (or indexed) yet: leave it for the next run.
+        const waiting = v.views_uri ? !views : images.length === 1
+        if (waiting && Date.now() - v.timestamp < VIEWS_WAIT_MS) continue
         if (!p || !images.length) {
           statuses.push([v.n, 'missing'])
           continue
@@ -213,7 +221,7 @@ const main = async () => {
             const buf = await getBlob(pds, did, im.image.ref.$link)
             const paths = await stageImage({ n: v.n, kind, buf, mime: im.image.mimeType })
             return {
-              n: v.n, kind, idx, source: v.uri, alt: im.alt || '',
+              n: v.n, kind, idx, source: im.source, alt: im.alt || '',
               w: im.aspectRatio?.width ?? null, h: im.aspectRatio?.height ?? null, ...paths, t,
             }
           })
